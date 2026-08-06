@@ -1,0 +1,296 @@
+import { useState } from "react";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+  type DevoteeGender,
+} from "@space-kharagpur/api";
+import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+
+type EmailMode = "sign-in" | "sign-up";
+
+export default function LoginScreen() {
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [emailMode, setEmailMode] = useState<EmailMode>("sign-in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [gender, setGender] = useState<DevoteeGender | null>(null);
+
+  const handleGoogleSignIn = async () => {
+    setIsSigningIn(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      Alert.alert(
+        "Sign-in failed",
+        error instanceof Error ? error.message : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleEmailSubmit = async () => {
+    if (!email.trim() || !password) return;
+    if (emailMode === "sign-up" && (!name.trim() || !gender)) return;
+    setIsSigningIn(true);
+    try {
+      if (emailMode === "sign-up") {
+        await signUpWithEmail(email.trim(), password, name.trim(), gender as DevoteeGender);
+        Alert.alert(
+          "Check your email",
+          "If email confirmation is enabled for this project, confirm your address before signing in. Otherwise you're signed in already.",
+        );
+      } else {
+        await signInWithEmail(email.trim(), password);
+      }
+    } catch (error) {
+      Alert.alert(
+        emailMode === "sign-up" ? "Couldn't create account" : "Sign-in failed",
+        error instanceof Error ? error.message : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.title}>Space Kharagpur</Text>
+          <Text style={styles.subtitle}>
+            Seva sign-ups, classes, yatras, and announcements for the IIT Kharagpur ISKCON community.
+          </Text>
+
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+            onPress={handleGoogleSignIn}
+            disabled={isSigningIn}
+          >
+            <Text style={styles.buttonText}>{isSigningIn ? "Signing in…" : "Sign in with Google"}</Text>
+          </Pressable>
+
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <View style={styles.segmented}>
+            <Pressable
+              style={[styles.segment, emailMode === "sign-in" && styles.segmentActive]}
+              onPress={() => setEmailMode("sign-in")}
+            >
+              <Text style={[styles.segmentText, emailMode === "sign-in" && styles.segmentTextActive]}>
+                Sign in
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[styles.segment, emailMode === "sign-up" && styles.segmentActive]}
+              onPress={() => setEmailMode("sign-up")}
+            >
+              <Text style={[styles.segmentText, emailMode === "sign-up" && styles.segmentTextActive]}>
+                Create account
+              </Text>
+            </Pressable>
+          </View>
+
+          {emailMode === "sign-up" && (
+            <>
+              <TextInput
+                style={styles.input}
+                placeholder="Name"
+                placeholderTextColor={colors.neutral[400]}
+                value={name}
+                onChangeText={setName}
+              />
+              <View style={styles.segmented}>
+                <Pressable
+                  style={[styles.segment, gender === "male" && styles.segmentActive]}
+                  onPress={() => setGender("male")}
+                >
+                  <Text style={[styles.segmentText, gender === "male" && styles.segmentTextActive]}>
+                    Male — Prabhu
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.segment, gender === "female" && styles.segmentActive]}
+                  onPress={() => setGender("female")}
+                >
+                  <Text style={[styles.segmentText, gender === "female" && styles.segmentTextActive]}>
+                    Female — Mataji
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            placeholderTextColor={colors.neutral[400]}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor={colors.neutral[400]}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+
+          <Pressable
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.outlineButton,
+              pressed && styles.outlineButtonPressed,
+              (!email.trim() ||
+                !password ||
+                (emailMode === "sign-up" && (!name.trim() || !gender))) &&
+                styles.buttonDisabled,
+            ]}
+            onPress={handleEmailSubmit}
+            disabled={
+              isSigningIn ||
+              !email.trim() ||
+              !password ||
+              (emailMode === "sign-up" && (!name.trim() || !gender))
+            }
+          >
+            <Text style={styles.outlineButtonText}>
+              {isSigningIn ? "Please wait…" : emailMode === "sign-up" ? "Create account" : "Sign in"}
+            </Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.neutral[50],
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.xxl,
+    gap: spacing.md,
+  },
+  title: {
+    ...typography.display,
+    color: colors.saffron[600],
+    textAlign: "center",
+  },
+  subtitle: {
+    ...typography.body,
+    color: colors.neutral[600],
+    textAlign: "center",
+    marginBottom: spacing.lg,
+  },
+  button: {
+    backgroundColor: colors.saffron[500],
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.md,
+    alignItems: "center",
+  },
+  buttonPressed: {
+    backgroundColor: colors.saffron[600],
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonText: {
+    ...typography.bodyMedium,
+    color: colors.neutral[0],
+  },
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginVertical: spacing.sm,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.neutral[200],
+  },
+  dividerText: {
+    ...typography.caption,
+    color: colors.neutral[400],
+  },
+  segmented: {
+    flexDirection: "row",
+    backgroundColor: colors.neutral[100],
+    borderRadius: radii.md,
+    padding: 2,
+  },
+  segment: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    alignItems: "center",
+    borderRadius: radii.sm,
+  },
+  segmentActive: {
+    backgroundColor: colors.neutral[0],
+  },
+  segmentText: {
+    ...typography.label,
+    color: colors.neutral[500],
+  },
+  segmentTextActive: {
+    color: colors.text,
+  },
+  input: {
+    ...typography.body,
+    color: colors.neutral[800],
+    backgroundColor: colors.neutral[0],
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.neutral[200],
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  outlineButton: {
+    borderWidth: 1,
+    borderColor: colors.saffron[500],
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.md,
+    alignItems: "center",
+  },
+  outlineButtonPressed: {
+    backgroundColor: colors.saffron[50],
+  },
+  outlineButtonText: {
+    ...typography.bodyMedium,
+    color: colors.saffron[600],
+  },
+});

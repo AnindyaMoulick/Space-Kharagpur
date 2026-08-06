@@ -1,0 +1,379 @@
+import { useState } from "react";
+import {
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Link, Stack, useLocalSearchParams } from "expo-router";
+import {
+  useAddServiceComment,
+  useApplyToService,
+  useMyVolunteerRow,
+  useProfile,
+  useService,
+  useServiceComments,
+  useServiceConfirmedCount,
+} from "@space-kharagpur/api";
+import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { CommentRow } from "../../../components/CommentRow";
+import { buildCommentThread } from "../../../components/commentThread";
+
+type ApplyState = "admin" | "closed" | "apply-confirm" | "apply-request" | "apply-pending" | "already-applied";
+
+export default function ServiceDetailScreen() {
+  const { serviceId } = useLocalSearchParams<{ serviceId: string }>();
+  const { devotee, isAdmin } = useProfile();
+  const { data: service, isLoading: isServiceLoading } = useService(serviceId);
+  const { data: myRow } = useMyVolunteerRow(serviceId, devotee?.id);
+  const { data: confirmedCount } = useServiceConfirmedCount(serviceId);
+  const { data: comments } = useServiceComments(serviceId);
+  const applyMutation = useApplyToService();
+  const addComment = useAddServiceComment();
+  const [message, setMessage] = useState("");
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+
+  if (isServiceLoading || !service) {
+    return (
+      <View style={styles.centered}>
+        <Text style={typography.body}>Loading…</Text>
+      </View>
+    );
+  }
+
+  // Admins are implicitly part of every seva already (the standing
+  // unrestricted-access rule) — they never see the apply/enroll flow.
+  const isFull = service.capacity != null && (confirmedCount ?? 0) >= service.capacity;
+  let applyState: ApplyState;
+  if (isAdmin) {
+    applyState = "admin";
+  } else if (service.type === "closed") {
+    applyState = "closed";
+  } else if (!myRow) {
+    applyState = isFull ? "apply-request" : "apply-confirm";
+  } else if (myRow.status === "pending") {
+    applyState = "apply-pending";
+  } else {
+    applyState = "already-applied";
+  }
+
+  const canComment = isAdmin || Boolean(myRow);
+  const threadItems = buildCommentThread(comments ?? []);
+
+  const handleApply = () => {
+    if (!devotee) return;
+    applyMutation.mutate(
+      { serviceId: service.id, devoteeId: devotee.id },
+      {
+        onError: (error) => {
+          Alert.alert("Couldn't apply", error instanceof Error ? error.message : "Please try again.");
+        },
+      },
+    );
+  };
+
+  const handleSendComment = () => {
+    if (!devotee || !message.trim()) return;
+    addComment.mutate(
+      { serviceId: service.id, devoteeId: devotee.id, message: message.trim() },
+      {
+        onSuccess: () => setMessage(""),
+        onError: (error) => {
+          Alert.alert("Couldn't send comment", error instanceof Error ? error.message : "Please try again.");
+        },
+      },
+    );
+  };
+
+  const handleToggleReply = (commentId: string) => {
+    setReplyingToId((current) => (current === commentId ? null : commentId));
+    setReplyText("");
+  };
+
+  const handleSubmitReply = () => {
+    if (!devotee || !replyText.trim() || !replyingToId) return;
+    addComment.mutate(
+      {
+        serviceId: service.id,
+        devoteeId: devotee.id,
+        message: replyText.trim(),
+        parentCommentId: replyingToId,
+      },
+      {
+        onSuccess: () => {
+          setReplyText("");
+          setReplyingToId(null);
+        },
+        onError: (error) => {
+          Alert.alert("Couldn't send reply", error instanceof Error ? error.message : "Please try again.");
+        },
+      },
+    );
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <Stack.Screen
+        options={{
+          title: service.title,
+          headerRight: isAdmin
+            ? () => (
+                <Link
+                  href={{ pathname: "/seva/create", params: { serviceId: service.id } }}
+                  asChild
+                >
+                  <Pressable>
+                    <Text style={{ ...typography.label, color: colors.saffron[600] }}>Edit</Text>
+                  </Pressable>
+                </Link>
+              )
+            : undefined,
+        }}
+      />
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        data={canComment ? threadItems : []}
+        keyExtractor={(item) => item.comment.id}
+        ListHeaderComponent={
+          <View>
+            <Text style={styles.title}>{service.title}</Text>
+            {service.description ? <Text style={styles.description}>{service.description}</Text> : null}
+            {service.capacity != null ? (
+              <Text style={styles.capacity}>
+                Capacity: {service.capacity} (soft limit)
+                {confirmedCount != null ? ` — ${confirmedCount} confirmed` : ""}
+              </Text>
+            ) : null}
+            {service.deadline ? (
+              <Text style={styles.capacity}>Deadline: {new Date(service.deadline).toLocaleString()}</Text>
+            ) : null}
+
+            <ApplyControl state={applyState} isSubmitting={applyMutation.isPending} onApply={handleApply} />
+
+            <Text style={styles.commentsHeading}>Comments</Text>
+            {!canComment && (
+              <Text style={styles.commentsGate}>Comments are visible to devotees enrolled in this seva.</Text>
+            )}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <CommentRow
+            comment={item.comment}
+            isReply={item.isReply}
+            isReplying={replyingToId === item.comment.id}
+            replyText={replyingToId === item.comment.id ? replyText : ""}
+            isSubmittingReply={addComment.isPending}
+            onToggleReply={() => handleToggleReply(item.comment.id)}
+            onChangeReplyText={setReplyText}
+            onSubmitReply={handleSubmitReply}
+          />
+        )}
+      />
+      {canComment && (
+        <View style={styles.composer}>
+          <TextInput
+            style={styles.input}
+            placeholder="Add a comment…"
+            placeholderTextColor={colors.neutral[400]}
+            value={message}
+            onChangeText={setMessage}
+            multiline
+          />
+          <Pressable
+            style={({ pressed }) => [styles.sendButton, pressed && styles.sendButtonPressed]}
+            onPress={handleSendComment}
+            disabled={addComment.isPending || !message.trim()}
+          >
+            <Text style={styles.sendButtonText}>Send</Text>
+          </Pressable>
+        </View>
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+function ApplyControl({
+  state,
+  isSubmitting,
+  onApply,
+}: {
+  state: ApplyState;
+  isSubmitting: boolean;
+  onApply: () => void;
+}) {
+  switch (state) {
+    case "admin":
+      return (
+        <View style={[styles.statusBadge, { backgroundColor: colors.gold[50] }]}>
+          <Text style={[styles.statusBadgeText, { color: colors.gold[700] }]}>
+            Admin — full access to this seva
+          </Text>
+        </View>
+      );
+    case "closed":
+      return (
+        <View style={[styles.statusBadge, { backgroundColor: colors.neutral[200] }]}>
+          <Text style={[styles.statusBadgeText, { color: colors.neutral[600] }]}>
+            Closed — no longer accepting volunteers
+          </Text>
+        </View>
+      );
+    case "apply-pending":
+      return (
+        <View style={[styles.statusBadge, { backgroundColor: colors.gold[100] }]}>
+          <Text style={[styles.statusBadgeText, { color: colors.gold[700] }]}>
+            Application pending admin approval
+          </Text>
+        </View>
+      );
+    case "already-applied":
+      return (
+        <View style={[styles.statusBadge, { backgroundColor: colors.saffron[100] }]}>
+          <Text style={[styles.statusBadgeText, { color: colors.saffron[700] }]}>You're confirmed ✓</Text>
+        </View>
+      );
+    case "apply-request":
+      return (
+        <View>
+          <Text style={styles.requestHint}>
+            This seva is at capacity — applying now sends a request that needs admin approval.
+          </Text>
+          <Pressable
+            style={({ pressed }) => [styles.applyButton, pressed && styles.applyButtonPressed]}
+            onPress={onApply}
+            disabled={isSubmitting}
+          >
+            <Text style={styles.applyButtonText}>
+              {isSubmitting ? "Requesting…" : "Request to join this seva"}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    case "apply-confirm":
+    default:
+      return (
+        <Pressable
+          style={({ pressed }) => [styles.applyButton, pressed && styles.applyButtonPressed]}
+          onPress={onApply}
+          disabled={isSubmitting}
+        >
+          <Text style={styles.applyButtonText}>{isSubmitting ? "Applying…" : "Apply for this seva"}</Text>
+        </Pressable>
+      );
+  }
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  title: {
+    ...typography.h1,
+    color: colors.text,
+  },
+  description: {
+    ...typography.body,
+    color: colors.neutral[600],
+    marginTop: spacing.sm,
+  },
+  capacity: {
+    ...typography.caption,
+    color: colors.neutral[500],
+    marginTop: spacing.xs,
+  },
+  requestHint: {
+    ...typography.caption,
+    color: colors.gold[700],
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+  },
+  applyButton: {
+    marginTop: spacing.lg,
+    backgroundColor: colors.saffron[500],
+    borderRadius: radii.md,
+    paddingVertical: spacing.md,
+    alignItems: "center",
+  },
+  applyButtonPressed: {
+    backgroundColor: colors.saffron[600],
+  },
+  applyButtonText: {
+    ...typography.bodyMedium,
+    color: colors.card,
+  },
+  statusBadge: {
+    marginTop: spacing.lg,
+    borderRadius: radii.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    alignItems: "center",
+  },
+  statusBadgeText: {
+    ...typography.bodyMedium,
+  },
+  commentsHeading: {
+    ...typography.h3,
+    color: colors.text,
+    marginTop: spacing.xxl,
+    marginBottom: spacing.sm,
+  },
+  commentsGate: {
+    ...typography.caption,
+    color: colors.neutral[500],
+  },
+  composer: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.neutral[200],
+    backgroundColor: colors.card,
+    alignItems: "flex-end",
+  },
+  input: {
+    flex: 1,
+    ...typography.body,
+    color: colors.text,
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    maxHeight: 100,
+  },
+  sendButton: {
+    backgroundColor: colors.saffron[500],
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  sendButtonPressed: {
+    backgroundColor: colors.saffron[600],
+  },
+  sendButtonText: {
+    ...typography.bodyMedium,
+    color: colors.card,
+  },
+});

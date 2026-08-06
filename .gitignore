@@ -1,0 +1,12 @@
+node_modules/
+.turbo/
+dist/
+.expo/
+.expo-shared/
+web-build/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*

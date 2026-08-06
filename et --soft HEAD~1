@@ -1,0 +1,232 @@
+[33mcommit 1b6255d1a4db7d4cce448c01ccd88994d76f4a69[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: Anindya <mrmoulick123@gmail.com>
+Commit: Anindya <mrmoulick123@gmail.com>
+
+    Initial commit: Space Kharagpur monorepo, fix Google sign-in
+    
+    Scaffolds the Expo mobile app, shared api/ui packages, and Supabase
+    schema/migrations. Also fixes signInWithGoogle(), which previously only
+    called supabase.auth.signInWithOAuth() and discarded the returned URL --
+    on native that opens nothing, so the Google account picker never
+    appeared. It now opens the URL via expo-web-browser's
+    openAuthSessionAsync and exchanges the PKCE code Google redirects back
+    with for a real Supabase session (client now uses flowType: "pkce").
+    
+    Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
+
+[1mdiff --git a/.agents/skills/ask-matt/SKILL.md b/.agents/skills/ask-matt/SKILL.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..70b807b[m
+[1m--- /dev/null[m
+[1m+++ b/.agents/skills/ask-matt/SKILL.md[m
+[36m@@ -0,0 +1,78 @@[m
+[32m+[m[32m---[m
+[32m+[m[32mname: ask-matt[m
+[32m+[m[32mdescription: Ask which skill or flow fits your situation. A router over the skills in this repo.[m
+[32m+[m[32mdisable-model-invocation: true[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32m# Ask Matt[m
+[32m+[m
+[32m+[m[32mYou don't remember every skill, so ask.[m
+[32m+[m
+[32m+[m[32mA **flow** is a path through the skills. Most paths run along one **main flow**, and two **on-ramps** merge onto it. Everything else is standalone, or a vocabulary layer that runs underneath.[m
+[32m+[m
+[32m+[m[32m## The main flow: idea → ship[m
+[32m+[m
+[32m+[m[32mThe route most work travels. You have an idea and want it built.[m
+[32m+[m
+[32m+[m[32m1. **`/grill-with-docs`** — sharpen the idea by interview. Start here when you **have a codebase**: it's stateful, retaining what it learns in `CONTEXT.md` and ADRs. (No codebase? Use `/grill-me` — see Standalone. Both run the same `/grilling` primitive; `grill-with-docs` is the one that leaves a paper trail.)[m
+[32m+[m[32m2. **Branch — can you settle every question in conversation?** If a question needs a runnable answer (state, business logic, a UI you have to see), detour through a prototype, bridged by **`/handoff`** in both directions (see Crossing sessions):[m
+[32m+[m[32m   - **`/handoff`** out, then open a fresh session against that file,[m
+[32m+[m[32m   - **`/prototype`** to answer the question with throwaway code,[m
+[32m+[m[32m   - **`/handoff`** back what you learned, and reference it from the original idea thread.[m
+[32m+[m[32m3. **Branch — is this a multi-session build?**[m
+[32m+[m[32m   - **Yes** → **`/to-spec`** (turn the thread into a spec), then **`/to-tickets`** to split it into tracer-bullet tickets, each declaring its **blocking edges**. On a local tracker that's one file per ticket under `.scratch/<feature>/issues/`, worked blockers-first by hand; on a real tracker the edges become native blocking links, so any ticket whose blockers are done can be grabbed — kick off **`/implement`** per ticket, **clearing context between each one**.[m
+[32m+[m[32m   - **No** → **`/implement`** right here, in the same context window.[m
+[32m+[m
+[32m+[m[32m   Either way, **`/implement`** builds each issue by driving **`/tdd`** internally — one red-green slice at a time — then closes out by running **`/code-review`**, a two-axis review (Standards + Spec) of the diff, before committing. Reach for **`/tdd`** on its own when you just want to build a concrete behaviour test-first without a full spec, and **`/code-review`** on its own whenever you want to review a branch or PR against a fixed point.[m
+[32m+[m
+[32m+[m[32m### Context hygiene[m
+[32m+[m
+[32m+[m[32mKeep steps 1–3 in **one unbroken context window** — don't compact or clear until after `/to-tickets` — so the grilling, spec, and tickets all build on the same thinking. Each `/implement` then starts fresh, working from the ticket.[m
+[32m+[m
+[32m+[m[32mThe limit on this is the **[smart zone](https://www.aihero.dev/ai-coding-dictionary/smart-zone)**: the window (~120k tokens on state-of-the-art models) within which the model still reasons sharply. If a session approaches it before `/to-tickets`, don't push on degraded — `/handoff` and continue in a fresh thread.[m
+[32m+[m
+[32m+[m[32m## On-ramps[m
+[32m+[m
+[32m+[m[32mA starting situation that generates work, then merges onto the main flow.[m
+[32m+[m
+[32m+[m[32m- **Bugs and requests piling up** → **`/triage`**. It moves issues through triage roles and produces agent-ready issues, which **`/implement`** later picks up.[m
+[32m+[m
+[32m+[m[32m  Triage is only for issues **you didn't create** — bug reports, incoming feature requests, anything that arrives raw. Tickets that `/to-tickets` produced are already agent-ready, so **don't triage them**.[m
+[32m+[m
+[32m+[m[32m- **Something's broken** → **`/diagnosing-bugs`**. For the hard ones: the bug that resists a first glance, the intermittent flake, the regression that crept in between two known-good states. It refuses to theorise until it has a **tight feedback loop** — one command that already goes red on *this* bug — then fixes with a regression test. Its post-mortem hands off to **`/improve-codebase-architecture`** when the real finding is that there's no good seam to lock the bug down.[m
+[32m+[m
+[32m+[m[32m- **A huge, foggy effort — a greenfield project or a huge feature build, too big for one session** → **`/wayfinder`**, the most cognitively demanding flow here. When the way from here to the destination isn't visible yet, it charts a **shared map** of **decision tickets** on the issue tracker and resolves them one at a time — producing **decisions, not deliverables** — until the fog is pushed back and the way is clear. Where **`/grill-with-docs`** sharpens an idea you can hold in one session, wayfinder is for the idea you can't — and it's slower and denser, so save it for exactly that, never a well-scoped feature.[m
+[32m+[m
+[32m+[m[32m  When the map clears, **it hands off, it doesn't build**: merge onto the main flow at **`/to-spec`**, which collapses the map's linked decisions into a buildable plan, then `/to-tickets` and `/implement` as usual. Looping the map straight into `/implement` skips that collapse and throws the linked detail away — go straight to `/implement` only when the effort turned out genuinely small.[m
+[32m+[m
+[32m+[m[32m## Codebase health[m
+[32m+[m
+[32m+[m[32mNot feature work — upkeep.[m
+[32m+[m
+[32m+[m[32m- **`/improve-codebase-architecture`** — run whenever you have a spare moment to keep the codebase good for agents to operate in. It surfaces **deepening opportunities**; picking one _generates an idea_ you can take into the main flow at `/grill-with-docs`. It's the survey that finds the candidates; **`/codebase-design`** (below) is the bench you design the chosen one on.[m
+[32m+[m
+[32m+[m[32m## Vocabulary underneath[m
+[32m+[m
+[32m+[m[32mTwo model-invoked references that run *beneath* the other skills — each the single source of truth for its vocabulary. Reach for them directly when the **words**, not the process, are the problem; or let the skills above pull them in.[m
+[32m+[m
+[32m+[m[32m- **`/domain-modeling`** — sharpen the project's *domain* language: challenge a fuzzy term, resolve an overloaded word ("account" doing three jobs), record a hard-to-reverse decision as an ADR. It's the active discipline `/grill-with-docs` drives to keep `CONTEXT.md` a clean glossary.[m
+[32m+[m[32m- **`/codebase-design`** — the deep-module vocabulary (module, interface, depth, seam, adapter, leverage, locality) for designing a module's *shape*: a lot of behaviour behind a small interface at a clean seam. `/tdd` and `/improve-codebase-architecture` both speak it.[m
+[32m+[m
+[32m+[m[32m## Crossing sessions[m
+[32m+[m
+[32m+[m[32m- **`/handoff`** — when a thread is full or you need to branch off (e.g. into a `/prototype` session), this compacts the conversation into a markdown file. You don't continue in place — you **open a new session and reference that file** to carry the context across. It's the bridge between context windows, in either direction. Use it when you want a **fresh session** but need the **current conversation preserved**.[m
+[32m+[m[32m- **`/compact`** (built-in) — stay in the **same conversation**, letting the earlier turns be summarized. Use it at **intentional breaks between phases**, when you don't mind losing the verbatim history. Don't compact mid-phase — the agent can lose its way. `/handoff` forks; `/compact` continues.[m
+[32m+[m
+[32m+[m[32m## Standalone[m
+[32m+[m
+[32m+[m[32mOff the main flow entirely.[m
+[32m+[m
+[32m+[m[32m- **`/grill-me`** — the same relentless interview as `/grill-with-docs`, but for when you have **no codebase**. Stateless: it saves nothing locally, builds no `CONTEXT.md`. Reach for it to sharpen any plan or design that doesn't live in a repo.[m
+[32m+[m[32m- **`/prototype`** — a small, throwaway program that answers one design question: does this state model feel right, or what should this UI look like. Throwaway from day one — keep the answer, delete the code. It's the detour in step 2 of the main flow, but reach for it any time a design question is hard to settle on paper.[m
+[32m+[m[32m- **`/research`** — delegate reading legwork to a **background agent**: it investigates a question against **primary sources**, then leaves a cited Markdown file in the repo. Keep working while it reads. The file it produces is something to take *into* the main flow at `/grill-with-docs` — research feeds the thinking, it doesn't replace it.[m
+[32m+[m[32m- **`/teach`** — learn a concept over multiple sessions, using the current directory as a stateful workspace.[m
+[32m+[m[32m- **`/writing-great-skills`** — reference for writing and editing skills well.[m
+[32m+[m
+[32m+[m[32m## Precondition[m
+[32m+[m
+[32m+[m[32m**`/setup-matt-pocock-skills`** — run before your first engineering flow to configure the issue tracker, triage labels, and doc layout the other skills assume. Custom issue trackers also work.[m
+[1mdiff --git a/.agents/skills/ask-matt/agents/openai.yaml b/.agents/skills/ask-matt/agents/openai.yaml[m
+[1mnew file mode 100644[m
+[1mindex 0000000..5c60d51[m
+[1m--- /dev/null[m
+[1m+++ b/.agents/skills/ask-matt/agents/openai.yaml[m
+[36m@@ -0,0 +1,5 @@[m
+[32m+[m[32minterface:[m
+[32m+[m[32m  display_name: "Ask Matt"[m
+[32m+[m[32m  short_description: "Find the right skill or workflow"[m
+[32m+[m[32mpolicy:[m
+[32m+[m[32m  allow_implicit_invocation: false[m
+[1mdiff --git a/.agents/skills/code-review/SKILL.md b/.agents/skills/code-review/SKILL.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..2a0b524[m
+[1m--- /dev/null[m
+[1m+++ b/.agents/skills/code-review/SKILL.md[m
+[36m@@ -0,0 +1,89 @@[m
+[32m+[m[32m---[m
+[32m+[m[32mname: code-review[m
+[32m+[m[32mdescription: Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes — Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/PRD asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to "review since X".[m
+[32m+[m[32m---[m
+[32m+[m
+[32m+[m[32mTwo-axis review of the diff between `HEAD` and a fixed point the user supplies:[m
+[32m+[m
+[32m+[m[32m- **Standards** — does the code conform to this repo's documented coding standards?[m
+[32m+[m[32m- **Spec** — does the code faithfully implement the originating issue / PRD / spec?[m
+[32m+[m
+[32m+[m[32mBoth axes run as **parallel sub-agents** so they don't pollute each other's context, then this skill aggregates their findings.[m
+[32m+[m
+[32m+[m[32mThe issue tracker should have been provided to you — run `/setup-matt-pocock-skills` if `docs/agents/issue-tracker.md` is missing.[m
+[32m+[m
+[32m+[m[32m## Process[m
+[32m+[m
+[32m+[m[32m### 1. Pin the fixed point[m
+[32m+[m
+[32m+[m[32mWhatever the user said is the fixed point — a commit SHA, branch name, tag, `main`, `HEAD~5`, etc. If they didn't specify one, ask for it.[m
+[32m+[m
+[32m+[m[32mCapture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.[m
+[32m+[m
+[32m+[m[32mBefore going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here — not inside two parallel sub-agents.[m
+[32m+[m
+[32m+[m[32m### 2. Identify the spec source[m
+[32m+[m
+[32m+[m[32mLook for the originating spec, in this order:[m
+[32m+[m
+[32m+[m[32m1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`, etc.) — fetch via the workflow in `docs/agents/issue-tracker.md`.[m
+[32m+[m[32m2. A path the user passed as an argument.[m
+[32m+[m[32m3. A PRD/spec file under `docs/`, `specs/`, or `.scratch/` matching the branch name or feature.[m
+[32m+[m[32m4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".[m
+[32m+[m
+[32m+[m[32m### 3. Identify the standards sources[m
+[32m+[m
+[32m+[m[32mAnything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`.[m
+[32m+[m
+[32m+[m[32mOn top of whatever the repo documents, the Standards axis always carries the **smell baseline** below — a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:[m
+[32m+[m
+[32m+[m[32m- **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.[m
+[32m+[m[32m- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation — and, like any standard here, skip anything tooling already enforces.[m
+[32m+[m
+[32m+[m[32mEach smell reads *what it is* → *how to fix*; match it against the diff:[m
+[32m+[m
+[32m+[m[32m- **Mysterious Name** — a function, variable, or type whose name doesn't reveal what it does or holds. → rename it; if no honest name comes, the design's murky.[m
+[32m+[m[32m- **Duplicated Code** — the same logic shape appears in more than one hunk or file in the change. → extract the shared shape, call it from both.[m
+[32m+[m[32m- **Feature Envy** — a method that reaches into another object's data more than its own. → move the method onto the data it envies.[m
+[32m+[m[32m- **Data Clumps** — the same few fields or params keep travelling together (a type wanting to be born). → bundle them into one type, pass that.[m
+[32m+[m[32m- **Primitive Obsession** — a primitive or string standing in for a domain concept that deserves its own type. → give the concept its own small type.[m
+[32m+[m[32m- **Repeated Switches** — the same `switch`/`if`-cascade on the same type recurs across the change. → replace with polymorphism, or one map both sites share.[m
+[32m+[m[32m- **Shotgun Surgery** — one logical change forces scattered edits across many files in the diff. → gather what changes together into one module.[m
+[32m+[m[32m- **Divergent Change** — one file or module is edited for several unrelated reasons. → split so each module changes for one reason.[m
+[32m+[m[32m- **Speculative Generality** — abstraction, parameters, or hooks added for needs the spec doesn't have. → delete it; inline back until a real need shows.[m
+[32m+[m[32m- **Message Chains** — long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.[m
+[32m+[m[32m- **Middle Man** — a class or function that mostly just delegates onward. → cut it, call the real target direct.[m
+[32m+[m[32m- **Refused Bequest** — a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.[m
+[32m+[m
+[32m+[m[32m### 4. Spawn both sub-agents in parallel[m
+[32m+[m
+[32m+[m[32mSend a single message with two `Agent` tool calls. Use the `general-purpose` subagent for both.[m
+[32m+[m
+[32m+[m[32m**Standards sub-agent prompt** — include:[m
+[32m+[m
+[32m+[m[32m- The full diff command and commit list.[m
+[32m+[m[32m- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full — the sub-agent has no other access to it.[m
+[32m+[m[32m- The brief: "Report — per file/hunk where relevant — (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls — documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."[m
+[32m+[m
+[32m+[m[32m**Spec sub-agent prompt** — include:[m
+[32m+[m
+[32m+[m[32m- The diff command and commit list.[m
+[32m+[m[32m- The path or fetched contents of the spec.[m
+[32m+[m[32m- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."[m
+[32m+[m
+[32m+[m[32mIf the spec is missing, skip the Spec sub-agent and note this in the final report.[m
+[32m+[m
+[32m+[m[32m### 5. Aggregate[m
+[32m+[m
+[32m+[m[32mPresent the two reports under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings — the two axes are deliberately separate (see _Why two axes_).[m
+[32m+[m
+[32m+[m[32mEnd with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes — that's the reranking the separation exists to prevent.[m
+[32m+[m
+[32m+[m[32m## Why two axes[m
+[32m+[m
+[32m+[m[32mA change can pass one axis and fail the other:[m
+[32m+[m
+[32m+[m[32m- Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**[m
+[32m+[m[32m- Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**[m
+[32m+[m
+[32m+[m[32mReporting them separately stops one axis from masking the other.[m
+[1mdiff --git a/.agents/skills/code-review/agents/openai.yaml b/.agents/skills/code-review/agents/openai.yaml[m
+[1mnew file mode 100644[m
+[1mindex 0000000..9076774[m
+[1m--- /dev/null[m
+[1m+++ b/.agents/skills/code-review/agents/openai.yaml[m
+[36m@@ -0,0 +1,3 @@[m
+[32m+[m[32minterface:[m
+[32m+[m[32m  display_name: "Code Review"[m
+[32m+[m[32m  short_description: "Review a diff on standards and spec"[m
+[1mdiff --git a/.agents/skills/codebase-design/DEEPENING.md b/.agents/skills/codebase-design/DEEPENING.md[m
+[1mnew file mode 100644[m
+[1mindex 0000000..3938457[m
+[1m--- /dev/null[m
+[1m+++ b/.agents/skills/codebase-design/DEEPENING.md[m
+[36m@@ -0,0 +1,37 @@[m
+[32m+[m[32m# Deepening[m
+[32m+[m
+[32m+[m[32mHow to deepen a cluster of shallow modules safely, given its dependencies. Assumes the vocabulary in [SKILL.md](SKILL.md) — **module**, **interface**, **seam**, **adapter**.[m
+[32m+[m
+[32m+[m[32m## Dependency categories[m
+[32m+[m
+[32m+[m[32mWhen assessing a candidate for deepening, classify its dependencies. The category determines how the deepened module is tested across its seam.[m
+[32m+[m
+[32m+[m[32m### 1. In-process[m
+[32m+[m
+[32m+[m[32mPure computation, in-memory state, no I/O. Always deepenable — merge the modul

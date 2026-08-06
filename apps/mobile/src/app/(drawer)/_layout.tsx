@@ -1,0 +1,111 @@
+import { Drawer } from "expo-router/drawer";
+import { DrawerContentScrollView, DrawerItemList } from "expo-router/drawer";
+import type { DrawerContentComponentProps } from "expo-router/drawer";
+import { Link } from "expo-router";
+import { Pressable, Text, View } from "react-native";
+import { useProfile } from "@space-kharagpur/api";
+import { colors, spacing, typography } from "@space-kharagpur/ui";
+
+// Top-right shortcut back to the home dashboard, shown on every drawer
+// screen except the home screen itself.
+function HomeButton() {
+  return (
+    <Link href="/" asChild>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Go to home"
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: colors.neutral[100],
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: spacing.md,
+        }}
+      >
+        <Text style={{ fontSize: 16 }}>🏠</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+// Custom drawer header above the auto-generated item list — this is the
+// "left hand side expandable panel" that lets a devotee jump between
+// sections without going back to the home dashboard.
+function DrawerContent(props: DrawerContentComponentProps) {
+  return (
+    <DrawerContentScrollView {...props}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
+        <Text style={{ ...typography.h3, color: colors.text }}>Space Kharagpur</Text>
+      </View>
+      <DrawerItemList {...props} />
+    </DrawerContentScrollView>
+  );
+}
+
+export default function DrawerLayout() {
+  const { isAdmin } = useProfile();
+
+  return (
+    <Drawer
+      drawerContent={DrawerContent}
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.neutral[0] },
+        headerTitleStyle: { ...typography.h3, color: colors.text },
+        headerTintColor: colors.text,
+        drawerActiveTintColor: colors.saffron[700],
+        drawerActiveBackgroundColor: colors.saffron[50],
+        drawerInactiveTintColor: colors.neutral[600],
+        drawerLabelStyle: { ...typography.bodyMedium },
+      }}
+    >
+      <Drawer.Screen name="index" options={{ title: "Space Kharagpur", drawerLabel: "Home" }} />
+      {/* seva/ and notifications/ manage their own header via a nested Stack
+          (see their _layout.tsx) — headerShown: false here avoids a double
+          header for those two sections. */}
+      <Drawer.Screen name="seva" options={{ drawerLabel: "Seva", headerShown: false }} />
+      {/* classes/ manages its own header via a nested Stack (see its
+          _layout.tsx) — same reason as seva/ above. */}
+      <Drawer.Screen name="classes" options={{ drawerLabel: "Classes", headerShown: false }} />
+      <Drawer.Screen
+        name="notifications"
+        options={{ drawerLabel: "Notifications", headerShown: false }}
+      />
+      <Drawer.Screen
+        name="yatras"
+        options={{ title: "Yatras", drawerLabel: "Yatras", headerRight: () => <HomeButton /> }}
+      />
+      <Drawer.Screen
+        name="devotees"
+        options={{ title: "Devotees", drawerLabel: "Devotees", headerRight: () => <HomeButton /> }}
+      />
+      <Drawer.Screen
+        name="contact-admin"
+        options={{ drawerLabel: "Contact Admin", headerShown: false }}
+      />
+      {/* Conditionally mounting/unmounting a <Drawer.Screen> here doesn't
+          actually hide it — expo-router auto-discovers approvals.tsx as a
+          route from the filesystem regardless of whether it's declared
+          here, so `{isAdmin && <Drawer.Screen .../>}` still let it show up
+          in the menu for every user. The screen has to stay declared;
+          drawerItemStyle: display: "none" is what actually removes it from
+          the menu for non-admins (the screen component itself also
+          double-checks isAdmin — see approvals.tsx — in case someone
+          navigates to the URL directly on web). */}
+      <Drawer.Screen
+        name="approvals"
+        options={{
+          title: "Approvals",
+          drawerLabel: "Approvals",
+          headerRight: () => <HomeButton />,
+          drawerItemStyle: isAdmin ? undefined : { display: "none" },
+        }}
+      />
+      <Drawer.Screen
+        name="profile"
+        options={{ title: "Profile", drawerLabel: "Profile", headerRight: () => <HomeButton /> }}
+      />
+    </Drawer>
+  );
+}

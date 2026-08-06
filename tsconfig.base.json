@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noUncheckedIndexedAccess": true,
+    "baseUrl": ".",
+    "paths": {
+      "@space-kharagpur/api": ["packages/api/src/index.ts"],
+      "@space-kharagpur/api/*": ["packages/api/src/*"],
+      "@space-kharagpur/ui": ["packages/ui/src/index.ts"],
+      "@space-kharagpur/ui/*": ["packages/ui/src/*"]
+    }
+  }
+}
