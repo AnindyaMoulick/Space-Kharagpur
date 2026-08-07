@@ -7,6 +7,7 @@ export * from "./queries/serviceComments";
 export * from "./queries/notifications";
 export * from "./queries/notificationComments";
 export * from "./queries/classes";
+export * from "./queries/audio";
 export * from "./queries/yatras";
 export * from "./queries/auth";
 export * from "./queries/devotees";

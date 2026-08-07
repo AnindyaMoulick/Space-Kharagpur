@@ -3,7 +3,7 @@ import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from "react
 import { Link } from "expo-router";
 import { useClasses, useDeleteClass, useProfile, type SchoolClass } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
-import { confirmDestructive } from "../../../utils/confirm";
+import { confirmDestructive } from "../../../../utils/confirm";
 
 const ALL_TAG = "All";
 // Not a real tag — a trailing row item so the "+" chip renders inline at
@@ -71,7 +71,7 @@ export default function ClassesScreen() {
         keyExtractor={(tag) => tag}
         renderItem={({ item: tag }) =>
           tag === ADD_SECTION_ITEM ? (
-            <Link href="/classes/create" asChild>
+            <Link href="/classes/video/create" asChild>
               <Pressable
                 style={styles.addChip}
                 accessibilityRole="button"
@@ -110,7 +110,7 @@ export default function ClassesScreen() {
                 edge). A plain View always flexes correctly; the
                 Link/Pressable inside just fills it via width: "100%". */}
             <View style={styles.cardMainWrapper}>
-              <Link href={{ pathname: "/classes/[classId]", params: { classId: item.id } }} asChild>
+              <Link href={{ pathname: "/classes/video/[classId]", params: { classId: item.id } }} asChild>
                 <Pressable style={({ pressed }) => [styles.cardMain, pressed && styles.cardPressed]}>
                   <Image
                     source={{ uri: `https://img.youtube.com/vi/${item.youtube_id}/hqdefault.jpg` }}

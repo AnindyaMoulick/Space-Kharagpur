@@ -44,8 +44,13 @@ export default function ClassesLayout() {
         name="index"
         options={{ title: "Classes", headerLeft: () => <DrawerToggleButton tintColor={colors.text} /> }}
       />
-      <Stack.Screen name="create" options={{ title: "New Class" }} />
-      <Stack.Screen name="[classId]" options={{ title: "" }} />
+      <Stack.Screen name="video/index" options={{ title: "Video" }} />
+      <Stack.Screen name="video/create" options={{ title: "New Class" }} />
+      <Stack.Screen name="video/[classId]" options={{ title: "" }} />
+      <Stack.Screen name="audio/index" options={{ title: "Audio" }} />
+      <Stack.Screen name="audio/create" options={{ title: "Add Audio" }} />
+      <Stack.Screen name="audio/create-folder" options={{ title: "New Folder" }} />
+      <Stack.Screen name="audio/[folderId]" options={{ title: "" }} />
     </Stack>
   );
 }

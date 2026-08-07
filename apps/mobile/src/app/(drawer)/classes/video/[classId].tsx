@@ -2,7 +2,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimens
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useClass } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
-import { YoutubePlayer } from "../../../components/YoutubePlayer";
+import { YoutubePlayer } from "../../../../components/YoutubePlayer";
 
 // Caps the player's width even on a wide desktop browser, so a 16:9 video
 // never blows up to an absurd size just because the window is wide — this
