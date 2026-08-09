@@ -16,6 +16,9 @@ create table devotees (
   age integer check (age > 0 and age < 130),
   avatar_url text,
   is_admin boolean not null default false,
+  -- Opt-in for the "new Darshan published" push notification — see the
+  -- darshans/device_push_tokens tables below.
+  darshan_notifications_enabled boolean not null default true,
   created_at timestamptz not null default now()
 );
 
@@ -85,6 +88,55 @@ create table audio_tracks (
   folder_id uuid references audio_folders (id) on delete set null,
   storage_path text not null,
   created_at timestamptz not null default now()
+);
+
+-- Deity Darshan: daily Deity photographs, added by any signed-in devotee
+-- (not admin-only), reviewed before going public. The one table in this
+-- schema anon gets a read policy on (darshans_select below) — devotees and
+-- drop-in visitors alike should be able to see today's Darshan without
+-- signing in first.
+create table darshans (
+  id uuid primary key default gen_random_uuid(),
+  darshan_date date not null,
+  slot text not null check (
+    slot in ('mangala_aarti', 'shringar', 'raj_bhoga', 'dhoop', 'sandhya', 'shayana', 'special')
+  ),
+  title text,
+  caption text,
+  -- Path within the "darshan-images" storage bucket, not a full URL.
+  image_path text not null,
+  thumb_path text,
+  width int,
+  height int,
+  -- Whoever added this. Null means the uploader's account was later
+  -- deleted; the darshan itself outlives that.
+  created_by uuid references devotees (id) on delete set null,
+  -- Visible to nobody but the uploader and admins until this is true —
+  -- every submission is reviewed before it's public, admin-added or not.
+  is_published boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (darshan_date, slot)
+);
+
+-- devotee_id (not a direct auth.users reference) to match every other
+-- per-devotee table in this schema — devotees.id already is the auth.users
+-- id 1:1.
+create table darshan_favorites (
+  devotee_id uuid not null references devotees (id) on delete cascade,
+  darshan_id uuid not null references darshans (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (devotee_id, darshan_id)
+);
+
+-- One row per (devotee, device); expo_push_token is globally unique since
+-- Expo issues one per installation, not per account.
+create table device_push_tokens (
+  id uuid primary key default gen_random_uuid(),
+  devotee_id uuid not null references devotees (id) on delete cascade,
+  expo_push_token text not null unique,
+  platform text not null check (platform in ('ios', 'android', 'web')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create table notifications (
@@ -282,6 +334,9 @@ alter table yatras enable row level security;
 alter table notifications enable row level security;
 alter table notification_comments enable row level security;
 alter table admin_messages enable row level security;
+alter table darshans enable row level security;
+alter table darshan_favorites enable row level security;
+alter table device_push_tokens enable row level security;
 
 -- devotees: every authenticated devotee can read the directory; a devotee
 -- can only edit their own row; admin bypasses both.
@@ -406,6 +461,48 @@ create policy audio_tracks_update on audio_tracks
 create policy audio_tracks_delete on audio_tracks
   for delete using (is_admin());
 
+-- darshans: is_admin() sees everything; a devotee also sees their own
+-- unpublished submissions (created_by = auth.uid()); everyone else —
+-- including anon, deliberately — sees only published rows.
+create policy darshans_select on darshans
+  for select using (is_admin() or is_published = true or created_by = auth.uid());
+
+-- Any signed-in devotee can add a darshan — created_by must be their own
+-- id, so nobody can submit under someone else's name.
+create policy darshans_insert on darshans
+  for insert with check (auth.uid() is not null and created_by = auth.uid());
+
+-- A devotee can only edit/remove their OWN submission, and only while
+-- still unpublished — once admin publishes it, only admin can touch it.
+create policy darshans_update on darshans
+  for update using (is_admin() or (created_by = auth.uid() and is_published = false));
+
+create policy darshans_delete on darshans
+  for delete using (is_admin() or (created_by = auth.uid() and is_published = false));
+
+-- darshan_favorites: a devotee only ever sees/writes their own favorites.
+create policy darshan_favorites_select on darshan_favorites
+  for select using (devotee_id = auth.uid());
+
+create policy darshan_favorites_insert on darshan_favorites
+  for insert with check (devotee_id = auth.uid());
+
+create policy darshan_favorites_delete on darshan_favorites
+  for delete using (devotee_id = auth.uid());
+
+-- device_push_tokens: a devotee manages only their own device rows.
+create policy device_push_tokens_select on device_push_tokens
+  for select using (devotee_id = auth.uid());
+
+create policy device_push_tokens_insert on device_push_tokens
+  for insert with check (devotee_id = auth.uid());
+
+create policy device_push_tokens_update on device_push_tokens
+  for update using (devotee_id = auth.uid());
+
+create policy device_push_tokens_delete on device_push_tokens
+  for delete using (devotee_id = auth.uid());
+
 -- notifications: admin-only write. Read: broadcasts (recipient_devotee_id
 -- null) are visible to everyone; targeted ones (personal deadline
 -- reminders) are visible only to their recipient and admins.
@@ -466,6 +563,8 @@ create index service_volunteers_reminder_lookup_idx
   on service_volunteers (service_id)
   where completed_at is null and status = 'confirmed';
 create index audio_tracks_folder_id_idx on audio_tracks (folder_id);
+create index darshans_date_slot_idx on darshans (darshan_date desc, slot);
+create index device_push_tokens_devotee_id_idx on device_push_tokens (devotee_id);
 
 -- =========================================================================
 -- Storage: avatars bucket
@@ -522,3 +621,38 @@ create policy audio_admin_update on storage.objects
 
 create policy audio_admin_delete on storage.objects
   for delete using (bucket_id = 'audio' and is_admin());
+
+-- =========================================================================
+-- Storage: darshan-images bucket
+-- =========================================================================
+-- Public read (anon browses Darshan same as everyone). Writes are
+-- owner-scoped by path, not admin-only — same shape as "avatars", not
+-- "audio": any devotee can add a darshan, at path
+-- "{devotee_id}/{date}/{slot}-{stamp}.jpg" (see useCreateDarshan in
+-- packages/api/src/queries/darshan.ts), and the policy checks that leading
+-- folder segment against auth.uid().
+
+insert into storage.buckets (id, name, public)
+values ('darshan-images', 'darshan-images', true)
+on conflict (id) do nothing;
+
+create policy darshan_images_public_read on storage.objects
+  for select using (bucket_id = 'darshan-images');
+
+create policy darshan_images_owner_insert on storage.objects
+  for insert with check (
+    bucket_id = 'darshan-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+create policy darshan_images_owner_or_admin_update on storage.objects
+  for update using (
+    bucket_id = 'darshan-images'
+    and (is_admin() or (storage.foldername(name))[1] = auth.uid()::text)
+  );
+
+create policy darshan_images_owner_or_admin_delete on storage.objects
+  for delete using (
+    bucket_id = 'darshan-images'
+    and (is_admin() or (storage.foldername(name))[1] = auth.uid()::text)
+  );
