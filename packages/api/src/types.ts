@@ -174,6 +174,13 @@ export interface Database {
         Args: { p_service_id: string };
         Returns: number;
       };
+      // `devotees.is_admin` is not a client-writable column — the grant is
+      // withheld so no policy edit can ever re-open self-promotion — so
+      // admin standing changes only through this RPC.
+      set_devotee_admin: {
+        Args: { p_devotee_id: string; p_is_admin: boolean };
+        Returns: Devotee;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

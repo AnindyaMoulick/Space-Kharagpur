@@ -227,3 +227,67 @@ real Supabase project (or local Docker-backed Supabase stack) is available.
      exist). Added `apps/mobile/src/app/(tabs)/index.tsx` that redirects to
      `/seva`, registered with `href: null` in the tabs layout so it doesn't
      show up as its own tab button.
+
+## Security audit (2026-08-09)
+
+Whole-app review of `packages/api/src`, `supabase/`, the WebView/iframe
+players, and the live project's actual policies, grants, buckets and
+Supabase advisors. Findings that are now fixed in the repo are in
+`supabase/migrations/2026-08-09-fix-privilege-escalation-and-rls-gaps.sql`
+(and mirrored into `schema.sql`); the rest are listed below as open.
+
+**Fixed in that migration — NOT YET APPLIED TO THE LIVE PROJECT.** Until
+it is applied, the live project is still exploitable:
+
+1. **Any signed-in devotee could make themselves an admin** —
+   `devotees_update` had no `WITH CHECK`, so Postgres reused `USING`, and
+   "my own row" stays true while `is_admin` flips to true. `authenticated`
+   also held table-wide UPDATE on the `is_admin` column. Reproduced against
+   the live DB inside a `DO` block that always raises (so the write rolled
+   back): `rows_updated=1, is_admin_after=t`. Over the API that is a single
+   `PATCH /rest/v1/devotees?id=eq.<own-uid>` with `{"is_admin": true}`.
+2. **Same escalation at sign-up** via `devotees_insert`, which the client
+   performs itself (`fetchOrCreateDevotee`).
+3. **Seva capacity and the closed-seva rule could be skipped** by inserting
+   a `service_volunteers` row directly with `status: 'confirmed'` instead of
+   calling `apply_to_service()`.
+4. **`service_confirmed_count()` was callable by `anon`** — Postgres grants
+   EXECUTE to PUBLIC on every new function, so the `grant ... to
+   authenticated` next to each one never narrowed anything.
+
+Both fix layers (the `WITH CHECK`, and the withdrawn column grant) were
+verified independently against the live project in rolled-back `DO` blocks:
+each blocks the escalation on its own, and normal profile edits, directory
+reads, admin promotion via the new `set_devotee_admin()` RPC and admin
+self-edits all still work.
+
+**Open — not fixed, needs a decision:**
+
+- **The devotee directory hands every column to every signed-in user.**
+  `devotees_select` returns email, mobile and age to anyone;
+  `apps/mobile/src/app/(drawer)/devotees.tsx` hides them behind `isAdmin`
+  **client-side only**, so the data is one API call away for any devotee.
+  Fixing it properly means splitting the directory read (column grants plus
+  an admin-only view or RPC), which changes the shape of `useDevotees()`.
+- **Avatars are public and path-guessable.** The `avatars` bucket is
+  `public: true` and the object path is `{devotee_id}/avatar.jpg`, with the
+  IDs available from the directory — so any avatar can be fetched without a
+  session. `audio` and `darshan-images` are public read by design; this one
+  is a judgement call.
+- **Leaked-password protection is disabled** on the project (Supabase
+  advisor). Dashboard → Authentication → Passwords.
+
+**Live drift is worse than "some columns are missing".** Two whole features
+exist only on one side:
+
+- The **personal reminder** work is repo-only: live `notifications` has no
+  `recipient_devotee_id` column, and none of `supabase/reminders.sql`'s
+  functions exist on the project. Every live notification is a broadcast.
+  That is why the `notifications_select` fix in the new migration is
+  wrapped in a column-existence guard — it applies the recipient scoping
+  only where the column exists.
+- The **darshan** feature is live-only: `darshans`, `darshan_favorites`,
+  `device_push_tokens`, `devotees.darshan_notifications_enabled` and the
+  `darshan-images` bucket are all on the project and appear nowhere in
+  `supabase/`. Treat `schema.sql` as the source of truth for a *fresh*
+  project only, and diff against live before proposing any policy change.

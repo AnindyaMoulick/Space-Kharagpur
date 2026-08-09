@@ -180,7 +180,60 @@ begin
 end;
 $$;
 
+revoke execute on function mark_service_volunteer_completed(uuid) from public;
 grant execute on function mark_service_volunteer_completed(uuid) to authenticated;
+
+-- =========================================================================
+-- set_devotee_admin() helper
+-- =========================================================================
+-- `is_admin` is not a client-writable column (see the grants under the
+-- devotees policies), so this is the only way to change admin standing from
+-- the app — the admin-side counterpart to
+-- mark_service_volunteer_completed(). Security definer for the write, with
+-- an explicit is_admin() gate as the authority check: the function bypasses
+-- RLS, so that gate is the whole protection. Refuses to demote the last
+-- remaining admin, which would lock every admin-only screen — and this
+-- function — out of the project.
+
+create function set_devotee_admin(p_devotee_id uuid, p_is_admin boolean)
+returns devotees
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result devotees;
+  v_remaining_admins integer;
+begin
+  if not is_admin() then
+    raise exception 'Only an admin can change admin standing.';
+  end if;
+
+  if p_is_admin = false then
+    select count(*) into v_remaining_admins
+    from devotees
+    where is_admin and id <> p_devotee_id;
+
+    if v_remaining_admins = 0 then
+      raise exception 'Cannot remove the last remaining admin.';
+    end if;
+  end if;
+
+  update devotees
+  set is_admin = p_is_admin
+  where id = p_devotee_id
+  returning * into result;
+
+  if result.id is null then
+    raise exception 'Devotee not found';
+  end if;
+
+  return result;
+end;
+$$;
+
+revoke execute on function set_devotee_admin(uuid, boolean) from public;
+grant execute on function set_devotee_admin(uuid, boolean) to authenticated;
 
 -- =========================================================================
 -- apply_to_service() helper
@@ -243,6 +296,7 @@ exception
 end;
 $$;
 
+revoke execute on function apply_to_service(uuid) from public;
 grant execute on function apply_to_service(uuid) to authenticated;
 
 -- =========================================================================
@@ -253,7 +307,10 @@ grant execute on function apply_to_service(uuid) to authenticated;
 -- before they submit — service_volunteers_select only shows a non-admin
 -- their own rows, so without this the client has no way to see how many
 -- *other* devotees are already confirmed. Exposes only a count, never who's
--- confirmed, so it's safe for any authenticated devotee to call.
+-- confirmed, so it's safe for any authenticated devotee to call. Not safe
+-- for anon, though: Postgres hands EXECUTE to PUBLIC on every new function,
+-- so the revoke below is what actually keeps seva headcounts off the
+-- unauthenticated API.
 create function service_confirmed_count(p_service_id uuid)
 returns integer
 language sql
@@ -267,6 +324,7 @@ as $$
     and status = 'confirmed';
 $$;
 
+revoke execute on function service_confirmed_count(uuid) from public;
 grant execute on function service_confirmed_count(uuid) to authenticated;
 
 -- =========================================================================
@@ -285,17 +343,45 @@ alter table admin_messages enable row level security;
 
 -- devotees: every authenticated devotee can read the directory; a devotee
 -- can only edit their own row; admin bypasses both.
+--
+-- The WITH CHECK clauses are load-bearing: without one, Postgres reuses
+-- USING as the check expression, and "this is my own row" stays true when
+-- the only change is `is_admin` flipping to true — i.e. any devotee could
+-- promote themselves. A non-admin may write their own row only while
+-- leaving `is_admin` false (already its value for them); changing admin
+-- standing goes through set_devotee_admin() instead.
 create policy devotees_select on devotees
   for select using (is_admin() or auth.uid() is not null);
 
 create policy devotees_insert on devotees
-  for insert with check (is_admin() or id = auth.uid());
+  for insert with check (
+    is_admin()
+    or (id = auth.uid() and is_admin = false)
+  );
 
 create policy devotees_update on devotees
-  for update using (is_admin() or id = auth.uid());
+  for update using (is_admin() or id = auth.uid())
+  with check (
+    is_admin()
+    or (id = auth.uid() and is_admin = false)
+  );
 
 create policy devotees_delete on devotees
   for delete using (is_admin());
+
+-- Second layer under the policies above, independent of RLS: `is_admin` is
+-- not a client-writable column at all. Postgres cannot subtract one column
+-- from a table-wide grant, so Supabase's default table-wide INSERT/UPDATE
+-- is revoked and re-granted column by column, minus `is_admin`. anon is
+-- revoked outright — RLS already rejected it (auth.uid() is null).
+--
+-- MAINTENANCE: a new devotees column has to be added to both lists here, or
+-- it is read-only for clients.
+revoke insert, update on devotees from anon, authenticated;
+
+grant insert (id, name, email, mobile, appsheet_id, gender, age, avatar_url, created_at),
+      update (id, name, email, mobile, appsheet_id, gender, age, avatar_url, created_at)
+  on devotees to authenticated;
 
 -- services: readable by any authenticated devotee; admin-only writes.
 create policy services_select on services
@@ -311,13 +397,23 @@ create policy services_delete on services
   for delete using (is_admin());
 
 -- service_volunteers: a devotee can see/apply for themselves; admin sees and
--- can change any row to any status, always. Capacity is enforced client-side
--- only (soft warning), never at the RLS layer.
+-- can change any row to any status, always.
+--
+-- A devotee's own insert is pinned to 'pending': capacity and the
+-- closed-seva rule live in apply_to_service(), and that function is only
+-- the *sanctioned* path, not the only reachable one — without the status
+-- restriction a devotee could hand-write a 'confirmed' row and skip both
+-- checks. Going around the RPC now lands them in the approvals queue
+-- instead. apply_to_service() is security definer, so it is unaffected by
+-- this policy and still writes 'confirmed' when there is room.
 create policy service_volunteers_select on service_volunteers
   for select using (is_admin() or devotee_id = auth.uid());
 
 create policy service_volunteers_insert on service_volunteers
-  for insert with check (is_admin() or devotee_id = auth.uid());
+  for insert with check (
+    is_admin()
+    or (devotee_id = auth.uid() and status = 'pending')
+  );
 
 create policy service_volunteers_update on service_volunteers
   for update using (is_admin());
