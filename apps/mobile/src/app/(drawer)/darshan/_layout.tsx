@@ -1,0 +1,55 @@
+import { Link, Stack } from "expo-router";
+import { Pressable, Text } from "react-native";
+import { DrawerToggleButton } from "expo-router/drawer";
+import { colors, spacing, typography } from "@space-kharagpur/ui";
+
+// Top-right shortcut back to the home dashboard — same pattern as
+// classes/_layout.tsx and (drawer)/_layout.tsx's HomeButton.
+function HomeButton() {
+  return (
+    <Link href="/" asChild>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Go to home"
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: colors.neutral[100],
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: spacing.md,
+        }}
+      >
+        <Text style={{ fontSize: 16 }}>🏠</Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+// Wrapping darshan/ in its own Stack keeps archive/[id]/favorites/upload as
+// child pushes within "Darshan" instead of leaking out as top-level drawer
+// items — same reason classes/ and seva/ have this.
+export default function DarshanLayout() {
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.neutral[0] },
+        headerTitleStyle: { ...typography.h3, color: colors.text },
+        headerTintColor: colors.text,
+        headerRight: () => <HomeButton />,
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{ title: "Darshan", headerLeft: () => <DrawerToggleButton tintColor={colors.text} /> }}
+      />
+      <Stack.Screen name="archive" options={{ title: "Archive" }} />
+      <Stack.Screen name="favorites" options={{ title: "Favorites" }} />
+      {/* Open to any signed-in devotee, not admin-only — see upload.tsx. */}
+      <Stack.Screen name="upload" options={{ title: "Add Darshan" }} />
+      {/* Full-screen viewer manages its own header (dark, auto-hiding overlay) — see [id].tsx. */}
+      <Stack.Screen name="[id]" options={{ headerShown: false }} />
+    </Stack>
+  );
+}

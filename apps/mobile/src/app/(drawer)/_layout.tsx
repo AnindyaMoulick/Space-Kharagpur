@@ -61,13 +61,12 @@ export default function DrawerLayout() {
       }}
     >
       <Drawer.Screen name="index" options={{ title: "Space Kharagpur", drawerLabel: "Home" }} />
-      {/* seva/ and notifications/ manage their own header via a nested Stack
-          (see their _layout.tsx) — headerShown: false here avoids a double
-          header for those two sections. */}
+      {/* seva/, classes/, and darshan/ each manage their own header via a
+          nested Stack (see their _layout.tsx) — headerShown: false here
+          avoids a double header for those sections. */}
       <Drawer.Screen name="seva" options={{ drawerLabel: "Seva", headerShown: false }} />
-      {/* classes/ manages its own header via a nested Stack (see its
-          _layout.tsx) — same reason as seva/ above. */}
       <Drawer.Screen name="classes" options={{ drawerLabel: "Classes", headerShown: false }} />
+      <Drawer.Screen name="darshan" options={{ drawerLabel: "Darshan", headerShown: false }} />
       <Drawer.Screen
         name="notifications"
         options={{ drawerLabel: "Notifications", headerShown: false }}
