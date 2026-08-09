@@ -280,7 +280,16 @@ Name the roles explicitly, and check `has_function_privilege('anon', ...)`
 (or `has_column_privilege`) rather than assuming the revoke landed.
 
 **Also fixed — directory PII** (`supabase/migrations/
-2026-08-09-restrict-devotee-directory-pii.sql`). `devotees_select` handed
+2026-08-09-restrict-devotee-directory-pii.sql`) — **written and verified,
+deliberately NOT applied to the live project yet. Apply it only after a
+build containing these client changes is deployed.** The migration makes
+`select("*")` on `devotees` a permission error, and the build currently in
+production still does exactly that (this repo's previous code, and possibly
+the darshan feature, which lives only on the project and is not in this
+repo). Applying first would 42501 the profile and directory screens for
+real users. Order: ship the app, then run the migration, then re-verify.
+Until it is applied, contact details remain readable by any signed-in
+devotee. `devotees_select` handed
 every column of every row to any signed-in session; the directory screen
 hid email/age/gender behind `isAdmin` **client-side only**, so the contact
 details of every devotee were one `select=*` away. RLS has no column

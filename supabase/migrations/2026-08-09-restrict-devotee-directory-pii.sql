@@ -34,7 +34,20 @@
 -- exactly their job — each one re-establishes the boundary itself, by
 -- filtering to auth.uid() or by checking is_admin().
 --
--- Run this once in the Supabase SQL editor for the live project.
+-- DEPLOY ORDER MATTERS — SHIP THE APP FIRST. This migration makes
+-- `select("*")` on `devotees` a permission error (42501), and any build
+-- that still does that will fail on its profile and directory screens the
+-- moment this runs. The matching client changes are in the same commit
+-- (packages/api/src/queries/devotees.ts and the devotees screen); the
+-- darshan feature, which exists only on the live project and not in this
+-- repo, has not been checked for `select *` on devotees at all.
+--
+-- So: deploy a build containing those changes, *then* run this once in the
+-- Supabase SQL editor for the live project. If something does break, the
+-- fix is immediate — re-grant the four columns:
+--
+--   grant select (email, mobile, age, appsheet_id) on devotees
+--     to authenticated;
 
 -- =========================================================================
 -- 1. Sensitive columns are not readable by a normal session
