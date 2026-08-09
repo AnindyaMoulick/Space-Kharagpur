@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm turbo run build --filter=mobile",
+  "outputDirectory": "apps/mobile/dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/seva/:serviceId", "destination": "/seva/[serviceId].html" },
+    {
+      "source": "/notifications/:notificationId",
+      "destination": "/notifications/[notificationId].html"
+    },
+    { "source": "/contact-admin/:devoteeId", "destination": "/contact-admin/[devoteeId].html" },
+    { "source": "/classes/audio/:folderId", "destination": "/classes/audio/[folderId].html" },
+    { "source": "/classes/video/:classId", "destination": "/classes/video/[classId].html" },
+    { "source": "/(.*)", "destination": "/+not-found.html" }
+  ]
+}
