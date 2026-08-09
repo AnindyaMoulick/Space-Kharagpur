@@ -16,5 +16,16 @@
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
-  ]
+  ],
+  // modules/* are local Expo native modules — separate mini-packages
+  // consumed by name (e.g. `import { setWallpaper } from "expo-wallpaper"`,
+  // see hooks/useDarshanActions.ts), not part of this project's own source
+  // tree. pnpm gives each one an isolated virtual node_modules (inside
+  // node_modules/.pnpm/), which only exists at the symlinked package
+  // location, not at modules/*'s real on-disk path — so type-checking
+  // modules/* as if it were app source fails to resolve its own
+  // dependencies (e.g. expo-modules-core) even though the module resolves
+  // and bundles fine via its package name. Same reason a consuming app
+  // never type-checks the internals of any other node_modules package.
+  "exclude": ["modules"]
 }

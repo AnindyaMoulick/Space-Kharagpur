@@ -1,0 +1,15 @@
+{
+  "name": "expo-wallpaper",
+  "version": "1.0.0",
+  "description": "Local Expo module — sets the Android device wallpaper (home/lock/both) from a local image file. Android only; not published to npm.",
+  "main": "index.ts",
+  "types": "index.ts",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "expo-modules-core": "*"
+  },
+  "peerDependencies": {
+    "expo": "*"
+  }
+}
