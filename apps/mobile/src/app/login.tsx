@@ -128,7 +128,7 @@ export default function LoginScreen() {
                   onPress={() => setGender("male")}
                 >
                   <Text style={[styles.segmentText, gender === "male" && styles.segmentTextActive]}>
-                    Male — Prabhu
+                    Male
                   </Text>
                 </Pressable>
                 <Pressable
@@ -136,7 +136,7 @@ export default function LoginScreen() {
                   onPress={() => setGender("female")}
                 >
                   <Text style={[styles.segmentText, gender === "female" && styles.segmentTextActive]}>
-                    Female — Mataji
+                    Female
                   </Text>
                 </Pressable>
               </View>
