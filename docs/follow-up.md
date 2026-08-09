@@ -236,8 +236,10 @@ Supabase advisors. Findings that are now fixed in the repo are in
 `supabase/migrations/2026-08-09-fix-privilege-escalation-and-rls-gaps.sql`
 (and mirrored into `schema.sql`); the rest are listed below as open.
 
-**Fixed in that migration — NOT YET APPLIED TO THE LIVE PROJECT.** Until
-it is applied, the live project is still exploitable:
+**Fixed in that migration — applied to the live project on 2026-08-09**
+(as `fix_privilege_escalation_and_rls_gaps`, plus a follow-up
+`revoke_rpc_execute_from_anon`, and verified afterwards; see the end of
+this section):
 
 1. **Any signed-in devotee could make themselves an admin** —
    `devotees_update` had no `WITH CHECK`, so Postgres reused `USING`, and
@@ -260,6 +262,22 @@ verified independently against the live project in rolled-back `DO` blocks:
 each blocks the escalation on its own, and normal profile edits, directory
 reads, admin promotion via the new `set_devotee_admin()` RPC and admin
 self-edits all still work.
+
+Post-apply verification on live, again inside a `DO` block that always
+raises (so every write rolled back — confirmed afterwards that the probe
+row was gone): self-promotion blocked, profile edit still writes,
+`apply_to_service()` still returns `confirmed`, a hand-written `confirmed`
+row rejected by RLS, `set_devotee_admin()` refused for a non-admin and
+accepted for an admin, directory read unaffected.
+
+One thing to know if you write a `revoke ... from public` in a future
+migration: **it will not do what you expect on this project.** Supabase's
+default privileges grant `anon` and `authenticated` their rights
+*directly*, not through `PUBLIC`, so revoking from `PUBLIC` leaves both
+roles holding the privilege — the first version of this migration revoked
+EXECUTE from `PUBLIC` and `anon` could still call every RPC afterwards.
+Name the roles explicitly, and check `has_function_privilege('anon', ...)`
+(or `has_column_privilege`) rather than assuming the revoke landed.
 
 **Open — not fixed, needs a decision:**
 

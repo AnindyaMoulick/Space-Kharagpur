@@ -162,7 +162,7 @@ begin
 end;
 $$;
 
-revoke execute on function set_devotee_admin(uuid, boolean) from public;
+revoke execute on function set_devotee_admin(uuid, boolean) from public, anon;
 grant execute on function set_devotee_admin(uuid, boolean) to authenticated;
 
 -- =========================================================================
@@ -225,9 +225,9 @@ end $$;
 -- null), but service_confirmed_count() does not — it happily told an
 -- unauthenticated caller how many devotees are confirmed on any seva.
 
-revoke execute on function service_confirmed_count(uuid) from public;
-revoke execute on function apply_to_service(uuid) from public;
-revoke execute on function mark_service_volunteer_completed(uuid) from public;
+revoke execute on function service_confirmed_count(uuid) from public, anon;
+revoke execute on function apply_to_service(uuid) from public, anon;
+revoke execute on function mark_service_volunteer_completed(uuid) from public, anon;
 
 grant execute on function service_confirmed_count(uuid) to authenticated;
 grant execute on function apply_to_service(uuid) to authenticated;

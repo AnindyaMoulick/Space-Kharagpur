@@ -180,7 +180,7 @@ begin
 end;
 $$;
 
-revoke execute on function mark_service_volunteer_completed(uuid) from public;
+revoke execute on function mark_service_volunteer_completed(uuid) from public, anon;
 grant execute on function mark_service_volunteer_completed(uuid) to authenticated;
 
 -- =========================================================================
@@ -232,7 +232,7 @@ begin
 end;
 $$;
 
-revoke execute on function set_devotee_admin(uuid, boolean) from public;
+revoke execute on function set_devotee_admin(uuid, boolean) from public, anon;
 grant execute on function set_devotee_admin(uuid, boolean) to authenticated;
 
 -- =========================================================================
@@ -296,7 +296,7 @@ exception
 end;
 $$;
 
-revoke execute on function apply_to_service(uuid) from public;
+revoke execute on function apply_to_service(uuid) from public, anon;
 grant execute on function apply_to_service(uuid) to authenticated;
 
 -- =========================================================================
@@ -324,7 +324,7 @@ as $$
     and status = 'confirmed';
 $$;
 
-revoke execute on function service_confirmed_count(uuid) from public;
+revoke execute on function service_confirmed_count(uuid) from public, anon;
 grant execute on function service_confirmed_count(uuid) to authenticated;
 
 -- =========================================================================
