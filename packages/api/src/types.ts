@@ -6,6 +6,15 @@ export type ServiceType = "open" | "closed";
 export type VolunteerStatus = "confirmed" | "pending" | "rejected";
 export type NotificationType = "general" | "reminder";
 export type DevoteeGender = "male" | "female";
+export type DarshanSlot =
+  | "mangala_aarti"
+  | "shringar"
+  | "raj_bhoga"
+  | "dhoop"
+  | "sandhya"
+  | "shayana"
+  | "special";
+export type PushPlatform = "ios" | "android" | "web";
 
 // `type` (not `interface`) throughout: interfaces have no implicit index
 // signature, so they fail the `Record<string, unknown>` constraint
@@ -21,6 +30,7 @@ export type Devotee = {
   age: number | null;
   avatar_url: string | null;
   is_admin: boolean;
+  darshan_notifications_enabled: boolean;
   created_at: string;
 };
 
@@ -79,6 +89,39 @@ export type AudioTrack = {
   /** Path within the "audio" storage bucket, not a full URL — see getAudioPublicUrl(). */
   storage_path: string;
   created_at: string;
+};
+
+export type Darshan = {
+  id: string;
+  /** ISO date string ("YYYY-MM-DD"), not a timestamp — a Darshan belongs to a calendar day, not a moment. */
+  darshan_date: string;
+  slot: DarshanSlot;
+  title: string | null;
+  caption: string | null;
+  /** Path within the "darshan-images" storage bucket — see getDarshanImageUrl(). */
+  image_path: string;
+  thumb_path: string | null;
+  width: number | null;
+  height: number | null;
+  /** Who added this — any signed-in devotee, not just admin. Null if that account was later deleted. */
+  created_by: string | null;
+  is_published: boolean;
+  created_at: string;
+};
+
+export type DarshanFavorite = {
+  devotee_id: string;
+  darshan_id: string;
+  created_at: string;
+};
+
+export type DevicePushToken = {
+  id: string;
+  devotee_id: string;
+  expo_push_token: string;
+  platform: PushPlatform;
+  created_at: string;
+  updated_at: string;
 };
 
 export type Yatra = {
@@ -146,6 +189,12 @@ export interface Database {
       classes: Table<SchoolClass, Partial<SchoolClass> & { title: string; youtube_id: string }>;
       audio_folders: Table<AudioFolder, Partial<AudioFolder> & { name: string }>;
       audio_tracks: Table<AudioTrack, Partial<AudioTrack> & { title: string; storage_path: string }>;
+      darshans: Table<Darshan, Partial<Darshan> & { darshan_date: string; slot: DarshanSlot; image_path: string }>;
+      darshan_favorites: Table<DarshanFavorite, Partial<DarshanFavorite> & { devotee_id: string; darshan_id: string }>;
+      device_push_tokens: Table<
+        DevicePushToken,
+        Partial<DevicePushToken> & { devotee_id: string; expo_push_token: string; platform: PushPlatform }
+      >;
       yatras: Table<Yatra, Partial<Yatra> & { name: string }>;
       notifications: Table<
         Notification,
