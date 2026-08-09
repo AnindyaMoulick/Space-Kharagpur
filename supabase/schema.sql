@@ -236,6 +236,57 @@ revoke execute on function set_devotee_admin(uuid, boolean) from public, anon;
 grant execute on function set_devotee_admin(uuid, boolean) to authenticated;
 
 -- =========================================================================
+-- my_devotee_profile() helper
+-- =========================================================================
+-- The caller's own devotees row, in full. The column grant on devotees
+-- withholds email/mobile/age from a normal session for every row including
+-- its own, so this is how the profile screen and useProfile() get them.
+-- Definer-rights, hard-filtered to auth.uid(): it cannot return anyone
+-- else's row however it is called. Returns no row (not an error) when the
+-- signed-in user has no devotees row yet — that is the signal
+-- fetchOrCreateDevotee uses to self-provision on first login.
+
+create function my_devotee_profile()
+returns setof devotees
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select d.* from devotees d where d.id = auth.uid();
+$$;
+
+revoke execute on function my_devotee_profile() from public, anon;
+grant execute on function my_devotee_profile() to authenticated;
+
+-- =========================================================================
+-- admin_devotee_directory() helper
+-- =========================================================================
+-- The directory with contact details, for admins — the admin standing
+-- principle applied to a column grant, which cannot itself check who is
+-- asking. Definer-rights bypasses both RLS and the column grants, so the
+-- is_admin() check is the whole protection.
+
+create function admin_devotee_directory()
+returns setof devotees
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if not is_admin() then
+    raise exception 'Admins only.';
+  end if;
+
+  return query select d.* from devotees d order by d.name;
+end;
+$$;
+
+revoke execute on function admin_devotee_directory() from public, anon;
+grant execute on function admin_devotee_directory() to authenticated;
+
+-- =========================================================================
 -- apply_to_service() helper
 -- =========================================================================
 -- The capacity check (confirmed count vs. services.capacity) has to run
@@ -341,8 +392,11 @@ alter table notifications enable row level security;
 alter table notification_comments enable row level security;
 alter table admin_messages enable row level security;
 
--- devotees: every authenticated devotee can read the directory; a devotee
--- can only edit their own row; admin bypasses both.
+-- devotees: every authenticated devotee can see every devotee *row* — names,
+-- photos and admin badges are needed all over the app (comment authors,
+-- approval rows, message threads) — but not every *column*: contact details
+-- are withheld at the grant level below, because RLS has no column
+-- dimension. A devotee can only edit their own row; admin bypasses both.
 --
 -- The WITH CHECK clauses are load-bearing: without one, Postgres reuses
 -- USING as the check expression, and "this is my own row" stays true when
@@ -375,13 +429,42 @@ create policy devotees_delete on devotees
 -- is revoked and re-granted column by column, minus `is_admin`. anon is
 -- revoked outright — RLS already rejected it (auth.uid() is null).
 --
--- MAINTENANCE: a new devotees column has to be added to both lists here, or
--- it is read-only for clients.
-revoke insert, update on devotees from anon, authenticated;
+-- SELECT is column-scoped for the same reason, one step further: email,
+-- mobile, age and appsheet_id are personal data and a normal session cannot
+-- read them off this table at all, for anyone — including itself. Own-row
+-- detail comes from my_devotee_profile(), the admin view of the directory
+-- from admin_devotee_directory(), and everything about *other* devotees
+-- from the devotee_directory view below.
+--
+-- MAINTENANCE: a new devotees column has to be added to these lists, or it
+-- is invisible and read-only for clients — and if it holds personal data,
+-- deliberately leave it out of the select list.
+revoke select, insert, update on devotees from anon, authenticated;
+
+grant select (id, name, gender, avatar_url, is_admin, created_at)
+  on devotees to authenticated;
 
 grant insert (id, name, email, mobile, appsheet_id, gender, age, avatar_url, created_at),
       update (id, name, email, mobile, appsheet_id, gender, age, avatar_url, created_at)
   on devotees to authenticated;
+
+-- What one devotee sees of another. security_invoker = on, so the caller's
+-- own RLS and column privileges still apply — this view is a convenience,
+-- not a way around either. Keeping it explicit (rather than `select *`)
+-- also means a column added to devotees later stays out of the directory
+-- until someone puts it here on purpose.
+create view devotee_directory with (security_invoker = on) as
+  select
+    id,
+    name,
+    gender,
+    avatar_url,
+    is_admin,
+    created_at
+  from devotees;
+
+revoke all on devotee_directory from anon;
+grant select on devotee_directory to authenticated;
 
 -- services: readable by any authenticated devotee; admin-only writes.
 create policy services_select on services

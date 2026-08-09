@@ -24,6 +24,20 @@ export type Devotee = {
   created_at: string;
 };
 
+/**
+ * What one devotee is allowed to see about another: the `devotee_directory`
+ * view's columns. email/mobile/age/appsheet_id are deliberately absent —
+ * the column grant on `devotees` withholds them from a normal session, so
+ * they are not merely hidden here, they never reach the client. Own-row
+ * detail comes from `my_devotee_profile()` and the admin view of the
+ * directory from `admin_devotee_directory()`, both of which return a full
+ * `Devotee`.
+ */
+export type DirectoryDevotee = Pick<
+  Devotee,
+  "id" | "name" | "gender" | "avatar_url" | "is_admin" | "created_at"
+>;
+
 export type Service = {
   id: string;
   title: string;
@@ -160,7 +174,9 @@ export interface Database {
         Partial<AdminMessage> & { devotee_id: string; sender_id: string; message: string }
       >;
     };
-    Views: Record<string, never>;
+    Views: {
+      devotee_directory: { Row: DirectoryDevotee; Relationships: [] };
+    };
     Functions: {
       mark_service_volunteer_completed: {
         Args: { volunteer_id: string };
@@ -180,6 +196,15 @@ export interface Database {
       set_devotee_admin: {
         Args: { p_devotee_id: string; p_is_admin: boolean };
         Returns: Devotee;
+      };
+      // Both return `setof devotees`, so both come back as arrays.
+      my_devotee_profile: {
+        Args: Record<string, never>;
+        Returns: Devotee[];
+      };
+      admin_devotee_directory: {
+        Args: Record<string, never>;
+        Returns: Devotee[];
       };
     };
     Enums: Record<string, never>;

@@ -279,14 +279,31 @@ EXECUTE from `PUBLIC` and `anon` could still call every RPC afterwards.
 Name the roles explicitly, and check `has_function_privilege('anon', ...)`
 (or `has_column_privilege`) rather than assuming the revoke landed.
 
+**Also fixed — directory PII** (`supabase/migrations/
+2026-08-09-restrict-devotee-directory-pii.sql`). `devotees_select` handed
+every column of every row to any signed-in session; the directory screen
+hid email/age/gender behind `isAdmin` **client-side only**, so the contact
+details of every devotee were one `select=*` away. RLS has no column
+dimension, so the fix is a column grant: `email`, `mobile`, `age` and
+`appsheet_id` are no longer readable off the table by a normal session —
+for any row, including its own. Reads were re-pointed at three narrower
+things: the `devotee_directory` view (invoker-rights, safe columns only)
+for anyone looking at someone else, `my_devotee_profile()` for your own row
+in full, and `admin_devotee_directory()` (gated on `is_admin()`) for the
+admin view. Verified on live in a rolled-back `DO` block: reading another
+devotee's email is denied, the directory view and name lookups still work,
+own-row email arrives via the RPC, and the admin RPC refuses a non-admin.
+
+Because of this, **`select("*")` on `devotees` is now a hard 42501 for
+clients** — `packages/api/src/queries/devotees.ts` no longer does it
+anywhere, and neither should new code. `useProfile()` also moved to its own
+cache key (`devoteesKeys.me`): it holds the full row while
+`devoteesKeys.detail(id)` holds the directory shape, and sharing a key
+would have let a lookup of *yourself* by id silently replace your profile
+with a row that has no email.
+
 **Open — not fixed, needs a decision:**
 
-- **The devotee directory hands every column to every signed-in user.**
-  `devotees_select` returns email, mobile and age to anyone;
-  `apps/mobile/src/app/(drawer)/devotees.tsx` hides them behind `isAdmin`
-  **client-side only**, so the data is one API call away for any devotee.
-  Fixing it properly means splitting the directory read (column grants plus
-  an admin-only view or RPC), which changes the shape of `useDevotees()`.
 - **Avatars are public and path-guessable.** The `avatars` bucket is
   `public: true` and the object path is `{devotee_id}/avatar.jpg`, with the
   IDs available from the directory — so any avatar can be fetched without a
