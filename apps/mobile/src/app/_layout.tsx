@@ -3,13 +3,30 @@ import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colors, useAppFonts } from "@space-kharagpur/ui";
 import { useProfile, useSession } from "@space-kharagpur/api";
+import { usePushNotifications } from "../hooks/usePushNotifications";
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+// gcTime has to be at least as long as the persister's maxAge (24h below)
+// — anything shorter and the in-memory cache would evict an entry before
+// it's ever worth restoring from storage. This is what makes "last fetched
+// darshans stay viewable offline" (see docs on /darshan) actually work:
+// AsyncStorage keeps the last-persisted snapshot around across app restarts,
+// not just backgrounding.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { gcTime: 1000 * 60 * 60 * 24 } },
+});
+
+const asyncStoragePersister = createAsyncStoragePersister({
+  storage: AsyncStorage,
+  key: "space-kharagpur-query-cache",
+});
 
 export default function RootLayout() {
   const { fontsLoaded, fontError } = useAppFonts();
@@ -29,15 +46,35 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={{
+          persister: asyncStoragePersister,
+          maxAge: 1000 * 60 * 60 * 24,
+          // Bump this whenever a cached query's data shape changes in a
+          // way old persisted data can't safely rehydrate into (e.g. the
+          // darshan-favorites Set/array fix) — mismatched buster values
+          // make the persister discard the old cache instead of restoring
+          // it, so this is the "invalidate everyone's stale local cache"
+          // switch. v2: darshan favorites moved from a persisted Set
+          // (silently corrupts to `{}` through JSON, see
+          // queries/darshanFavorites.ts) to a plain array.
+          buster: "v2",
+        }}
+      >
         <RootNavigator />
-      </QueryClientProvider>
+      </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );
 }
 
 function RootNavigator() {
   const { session, isLoading } = useProfile();
+  // Registers this device's Expo push token (and wires notification-tap
+  // deep-linking to /darshan/[id]) once signed in — see the hook for why
+  // it lives here rather than on the darshan screens themselves: it needs
+  // to run regardless of which screen is currently open.
+  usePushNotifications(session);
 
   // Splash is already hidden by this point (gated on session/fonts only,
   // not the devotees-row fetch) — a brief blank frame here is preferable to
