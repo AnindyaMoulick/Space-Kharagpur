@@ -39,7 +39,21 @@
           "photosPermission": "Space Kharagpur uses your photo library to let you set a profile picture."
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Space Kharagpur saves Darshan photos you tap \"Save\" on to your photo library.",
+          "savePhotosPermission": "Space Kharagpur saves Darshan photos you tap \"Save\" on to your photo library.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#E67E22"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
