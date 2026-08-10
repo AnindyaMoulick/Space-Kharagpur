@@ -60,7 +60,51 @@ create table classes (
   title text not null,
   tag text,
   youtube_id text not null,
+  -- Which tab of the Classes screen this belongs to. YouTube has no
+  -- "audio upload", so both come from the same channel and are told apart
+  -- by title (see youtube_sync_state.audio_title_pattern).
+  kind text not null default 'video' check (kind in ('video', 'audio')),
+  -- 'manual' = an admin pasted the video ID into the Add class form;
+  -- 'youtube' = the sync function picked it up from the channel.
+  source text not null default 'manual' check (source in ('manual', 'youtube')),
+  -- When YouTube published it, not when we synced it — ordering on
+  -- created_at would bunch a whole sync run together at one timestamp.
+  youtube_published_at timestamptz,
   created_at timestamptz not null default now()
+);
+
+-- One class per video, so a re-run of the sync (or two overlapping runs)
+-- can never duplicate a class. The sync upserts against this.
+create unique index classes_youtube_id_key on classes (youtube_id);
+
+-- Config + bookmark for the YouTube sync (supabase/functions/
+-- sync-youtube-classes). Single-row: the primary key and the check
+-- together admit only `true`, so a second row is impossible.
+create table youtube_sync_state (
+  id boolean primary key default true check (id),
+  -- Channel ID ("UC...") or handle ("@name"). Null = not configured, and
+  -- the sync function exits without doing anything.
+  channel_id text,
+  -- Case-insensitive regex on the video title; a match makes it an audio
+  -- class. A column rather than a constant so the rule changes without a
+  -- code deploy.
+  audio_title_pattern text not null default '(kirtan|bhajan|audio only|audio-only)',
+  -- [[pattern, tag], ...], first match wins, supplies the filter chip.
+  tag_rules jsonb not null default
+    '[["^\\s*SB\\b","Srimad Bhagavatam"],
+      ["^\\s*BG\\b","Bhagavad Gita"],
+      ["^\\s*CC\\b","Caitanya Caritamrta"],
+      ["\\bkirtan\\b","Kirtan"]]'::jsonb,
+  -- Uploads older than this are ignored, so enabling the sync does not
+  -- import the entire back catalogue.
+  sync_since timestamptz not null default now(),
+  -- Surfaced on the admin Classes screen so a silently broken sync (bad
+  -- key, exhausted quota, renamed channel) is visible in the app.
+  last_run_at timestamptz,
+  last_success_at timestamptz,
+  last_error text,
+  last_inserted_count integer not null default 0,
+  updated_at timestamptz not null default now()
 );
 
 create table yatras (
@@ -387,6 +431,7 @@ alter table services enable row level security;
 alter table service_volunteers enable row level security;
 alter table service_comments enable row level security;
 alter table classes enable row level security;
+alter table youtube_sync_state enable row level security;
 alter table yatras enable row level security;
 alter table notifications enable row level security;
 alter table notification_comments enable row level security;
@@ -546,6 +591,19 @@ create policy classes_update on classes
 create policy classes_delete on classes
   for delete using (is_admin());
 
+-- youtube_sync_state: readable by any signed-in devotee (the Classes
+-- screen shows when the sync last ran; the YouTube API key is not here,
+-- it lives in the edge function's environment). Only an admin can
+-- retarget the channel or change the video/audio split rule. No insert or
+-- delete policy — the single row is created by the migration and is not
+-- meant to be replaced from the client. The sync function writes as the
+-- service role, which bypasses all of this.
+create policy youtube_sync_state_select on youtube_sync_state
+  for select using (auth.uid() is not null);
+
+create policy youtube_sync_state_update on youtube_sync_state
+  for update using (is_admin()) with check (is_admin());
+
 -- yatras: readable by any authenticated devotee; admin-only writes.
 create policy yatras_select on yatras
   for select using (auth.uid() is not null);
@@ -645,6 +703,8 @@ create index service_volunteers_reminder_lookup_idx
   on service_volunteers (service_id)
   where completed_at is null and status = 'confirmed';
 create index audio_tracks_folder_id_idx on audio_tracks (folder_id);
+create index classes_kind_published_idx
+  on classes (kind, youtube_published_at desc nulls last);
 
 -- =========================================================================
 -- Storage: avatars bucket

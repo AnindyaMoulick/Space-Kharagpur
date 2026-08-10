@@ -9,7 +9,20 @@ import { useProfile, useSession } from "@space-kharagpur/api";
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+// Classes come from a background sync that runs every 15 minutes, so
+// re-fetching the list on every screen focus or app resume buys nothing and
+// makes the app feel like it is loading constantly. A 5 minute staleTime
+// means a list already in memory renders instantly and only refreshes when
+// it could plausibly have changed; pull-to-refresh and the mutations'
+// invalidateQueries still force an immediate refetch when it matters.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 export default function RootLayout() {
   const { fontsLoaded, fontError } = useAppFonts();
