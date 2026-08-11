@@ -1,13 +1,22 @@
 import { FlatList, Image, Text, View } from "react-native";
 import { StyleSheet } from "react-native";
-import { safeDevoteeName, useDevotees, useProfile, type Devotee } from "@space-kharagpur/api";
+import {
+  safeDevoteeName,
+  useDevotees,
+  useDevoteesWithContacts,
+  useProfile,
+  type Devotee,
+  type DirectoryDevotee,
+} from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
 // Non-admin: name and photo only. Admin: full directory detail (age,
-// gender, email) alongside them. This is a UI-only gate — the
-// devotees_select RLS policy already lets any authenticated devotee read
-// every column of every row (see supabase/schema.sql), so nothing here is
-// actually hiding data from the network, just from the screen.
+// gender, email) alongside them. The gate is server-side now — a non-admin
+// fetches the `devotee_directory` view, which has no contact columns at
+// all, while an admin fetches admin_devotee_directory(), which checks
+// is_admin() before returning anything. The `isAdmin` checks below only
+// decide which request to make and what to lay out; they are no longer
+// what keeps the data off the wire.
 function devoteeDetailLine(item: Devotee): string | null {
   const gender = item.gender === "male" ? "Prabhu" : item.gender === "female" ? "Mataji" : null;
   const age = item.age != null ? `${item.age} yrs` : null;
@@ -17,7 +26,10 @@ function devoteeDetailLine(item: Devotee): string | null {
 
 export default function DevoteesScreen() {
   const { isAdmin } = useProfile();
-  const { data: devotees, isLoading, error } = useDevotees();
+  const directory = useDevotees();
+  const adminDirectory = useDevoteesWithContacts(isAdmin);
+
+  const { data: devotees, isLoading, error } = isAdmin ? adminDirectory : directory;
 
   if (isLoading) {
     return (
@@ -37,11 +49,15 @@ export default function DevoteesScreen() {
     );
   }
 
+  // The two hooks return different shapes (contact columns only exist on
+  // the admin one), so widen to the union the list actually renders.
+  const rows: Array<Devotee | DirectoryDevotee> = devotees ?? [];
+
   return (
     <FlatList
       style={styles.list}
       contentContainerStyle={styles.listContent}
-      data={devotees}
+      data={rows}
       keyExtractor={(item) => item.id}
       ListEmptyComponent={
         <View style={styles.centered}>
@@ -49,7 +65,8 @@ export default function DevoteesScreen() {
         </View>
       }
       renderItem={({ item }) => {
-        const detailLine = isAdmin ? devoteeDetailLine(item) : null;
+        const withContacts = "email" in item ? item : null;
+        const detailLine = withContacts ? devoteeDetailLine(withContacts) : null;
         return (
           <View style={styles.row}>
             {item.avatar_url ? (
@@ -70,10 +87,10 @@ export default function DevoteesScreen() {
                   </View>
                 )}
               </View>
-              {isAdmin && (
+              {withContacts && (
                 <>
                   {detailLine ? <Text style={styles.detailText}>{detailLine}</Text> : null}
-                  <Text style={styles.detailText}>{item.email}</Text>
+                  <Text style={styles.detailText}>{withContacts.email}</Text>
                 </>
               )}
             </View>

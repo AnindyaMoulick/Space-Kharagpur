@@ -1,23 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../client";
-import type { SchoolClass } from "../types";
+import type { ClassKind, SchoolClass } from "../types";
 
 export const classesKeys = {
   all: ["classes"] as const,
+  byKind: (kind: ClassKind | "all") => ["classes", "kind", kind] as const,
   detail: (id: string) => ["classes", id] as const,
 };
 
-export async function fetchClasses(): Promise<SchoolClass[]> {
-  const { data, error } = await supabase
-    .from("classes")
-    .select("*")
+/**
+ * Ordered by when YouTube published the video, not when the row was
+ * created: a sync run inserts a whole batch at one timestamp, so
+ * created_at would order them arbitrarily among themselves. Rows that
+ * predate the sync fall back to created_at (the migration backfilled
+ * youtube_published_at from it, so in practice this is only a guard).
+ */
+export async function fetchClasses(kind?: ClassKind): Promise<SchoolClass[]> {
+  let query = supabase.from("classes").select("*");
+  if (kind) query = query.eq("kind", kind);
+
+  const { data, error } = await query
+    .order("youtube_published_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
 }
 
-export function useClasses() {
-  return useQuery({ queryKey: classesKeys.all, queryFn: fetchClasses });
+/** Omit `kind` for every class regardless of tab. */
+export function useClasses(kind?: ClassKind) {
+  return useQuery({
+    queryKey: classesKeys.byKind(kind ?? "all"),
+    queryFn: () => fetchClasses(kind),
+  });
 }
 
 export async function fetchClassById(id: string): Promise<SchoolClass> {
@@ -43,8 +57,17 @@ export function useClass(id: string | undefined) {
 export function useCreateClass() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: Pick<SchoolClass, "title" | "tag" | "youtube_id">) => {
-      const { data, error } = await supabase.from("classes").insert(input).select().single();
+    mutationFn: async (
+      input: Pick<SchoolClass, "title" | "tag" | "youtube_id"> & { kind?: ClassKind },
+    ) => {
+      const { kind = "video", ...rest } = input;
+      const { data, error } = await supabase
+        .from("classes")
+        // source stays 'manual' (the column default) so the sync's
+        // ignore-duplicates upsert never overwrites a hand-curated row.
+        .insert({ ...rest, kind })
+        .select()
+        .single();
       if (error) throw error;
       return data;
     },

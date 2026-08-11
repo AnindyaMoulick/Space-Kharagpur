@@ -2,15 +2,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../client";
 import { useSession } from "./auth";
-import type { Devotee, DevoteeGender } from "../types";
+import type { Devotee, DevoteeGender, DirectoryDevotee } from "../types";
 
 export const devoteesKeys = {
   detail: (id: string) => ["devotees", id] as const,
   all: ["devotees"] as const,
+  withContacts: ["devotees", "with_contacts"] as const,
+  me: ["devotees", "me"] as const,
 };
 
-export async function fetchDevoteeById(id: string): Promise<Devotee> {
-  const { data, error } = await supabase.from("devotees").select("*").eq("id", id).single();
+/**
+ * Anything about a devotee *other than yourself* comes from the
+ * `devotee_directory` view, never the `devotees` table: email, mobile, age
+ * and appsheet_id are withheld from a normal session at the column-grant
+ * level, so `select("*")` on the table is a hard permission error now, not
+ * a wider result. See supabase/migrations/
+ * 2026-08-09-restrict-devotee-directory-pii.sql.
+ */
+export async function fetchDevoteeById(id: string): Promise<DirectoryDevotee> {
+  const { data, error } = await supabase.from("devotee_directory").select("*").eq("id", id).single();
   if (error) throw error;
   return data;
 }
@@ -23,8 +33,11 @@ export function useDevotee(id: string | undefined) {
   });
 }
 
-export async function fetchDevotees(): Promise<Devotee[]> {
-  const { data, error } = await supabase.from("devotees").select("*").order("name", { ascending: true });
+export async function fetchDevotees(): Promise<DirectoryDevotee[]> {
+  const { data, error } = await supabase
+    .from("devotee_directory")
+    .select("*")
+    .order("name", { ascending: true });
   if (error) throw error;
   return data;
 }
@@ -32,6 +45,40 @@ export async function fetchDevotees(): Promise<Devotee[]> {
 /** Directory of every registered devotee — for the Devotees tab. */
 export function useDevotees() {
   return useQuery({ queryKey: devoteesKeys.all, queryFn: fetchDevotees });
+}
+
+/**
+ * The same directory with contact details, for admins. Goes through the
+ * `admin_devotee_directory()` RPC, which checks is_admin() server-side —
+ * the previous version of this screen fetched every column for everyone and
+ * left the hiding to a render-time `if (isAdmin)`, which is no protection
+ * at all. Throws "Admins only." for anyone else, so only call it when the
+ * caller is an admin.
+ */
+export async function fetchDevoteesWithContacts(): Promise<Devotee[]> {
+  const { data, error } = await supabase.rpc("admin_devotee_directory");
+  if (error) throw error;
+  return data ?? [];
+}
+
+export function useDevoteesWithContacts(enabled: boolean) {
+  return useQuery({
+    queryKey: devoteesKeys.withContacts,
+    queryFn: fetchDevoteesWithContacts,
+    enabled,
+  });
+}
+
+/**
+ * The caller's own row, in full. `my_devotee_profile()` is security definer
+ * and hard-filtered to auth.uid(), which is what makes own-row email/mobile/
+ * age reachable at all now that the table's column grant withholds them.
+ * Returns null when the signed-in user has no devotees row yet.
+ */
+export async function fetchMyProfile(): Promise<Devotee | null> {
+  const { data, error } = await supabase.rpc("my_devotee_profile");
+  if (error) throw error;
+  return data?.[0] ?? null;
 }
 
 /**
@@ -74,12 +121,7 @@ export function formatDevoteeDisplayName(devotee: Pick<Devotee, "name" | "gender
  * an accepted gap until Google OAuth is wired up for real.
  */
 async function fetchOrCreateDevotee(session: Session): Promise<Devotee> {
-  const { data: existing, error: fetchError } = await supabase
-    .from("devotees")
-    .select("*")
-    .eq("id", session.user.id)
-    .maybeSingle();
-  if (fetchError) throw fetchError;
+  const existing = await fetchMyProfile();
   if (existing) return existing;
 
   const payload: Partial<Devotee> & { id: string; name: string; email: string } = {
@@ -92,11 +134,11 @@ async function fetchOrCreateDevotee(session: Session): Promise<Devotee> {
     gender: (session.user.user_metadata?.gender as DevoteeGender | undefined) ?? null,
   };
 
-  let { data: created, error: insertError } = await supabase
-    .from("devotees")
-    .insert(payload)
-    .select()
-    .single();
+  // No `.select()` on the insert: returning the row would mean reading
+  // email back off the table, which a normal session no longer has the
+  // column privilege for. The row is read back through
+  // my_devotee_profile() below instead.
+  let { error: insertError } = await supabase.from("devotees").insert(payload);
 
   // Schema-drift guard: supabase/schema.sql is the source of truth, but the
   // deployed project can lag behind it — migrations have historically been
@@ -111,15 +153,13 @@ async function fetchOrCreateDevotee(session: Session): Promise<Devotee> {
       | undefined;
     if (missingColumn && missingColumn in payload) {
       delete payload[missingColumn];
-      ({ data: created, error: insertError } = await supabase
-        .from("devotees")
-        .insert(payload)
-        .select()
-        .single());
+      ({ error: insertError } = await supabase.from("devotees").insert(payload));
     }
   }
 
   if (insertError) throw insertError;
+
+  const created = await fetchMyProfile();
   if (!created) throw new Error("Insert into devotees returned no row");
   return created;
 }
@@ -133,8 +173,11 @@ export function useProfile() {
   const { session, isLoading: isSessionLoading } = useSession();
   const userId = session?.user.id;
 
+  // Keyed separately from devoteesKeys.detail(id): that key holds the
+  // directory shape (no email/mobile/age), and the two would clobber each
+  // other in the cache the moment any screen looked *you* up by id.
   const query = useQuery({
-    queryKey: devoteesKeys.detail(userId ?? ""),
+    queryKey: devoteesKeys.me,
     queryFn: () => fetchOrCreateDevotee(session as Session),
     enabled: Boolean(userId),
   });
@@ -161,11 +204,13 @@ export function useUpdateDevotee() {
       input: { id: string } & Partial<Pick<Devotee, "name" | "gender" | "age" | "avatar_url">>,
     ) => {
       const { id, ...changes } = input;
+      // Reads back the directory columns only — `select()` would expand to
+      // `*`, and email/mobile/age are no longer readable off the table.
       const { data, error } = await supabase
         .from("devotees")
         .update(changes)
         .eq("id", id)
-        .select()
+        .select("id, name, gender, avatar_url, is_admin, created_at")
         .single();
       if (error) throw error;
       return data;
@@ -173,6 +218,8 @@ export function useUpdateDevotee() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: devoteesKeys.detail(data.id) });
       queryClient.invalidateQueries({ queryKey: devoteesKeys.all });
+      queryClient.invalidateQueries({ queryKey: devoteesKeys.withContacts });
+      queryClient.invalidateQueries({ queryKey: devoteesKeys.me });
     },
   });
 }

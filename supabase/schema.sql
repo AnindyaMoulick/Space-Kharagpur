@@ -60,7 +60,51 @@ create table classes (
   title text not null,
   tag text,
   youtube_id text not null,
+  -- Which tab of the Classes screen this belongs to. YouTube has no
+  -- "audio upload", so both come from the same channel and are told apart
+  -- by title (see youtube_sync_state.audio_title_pattern).
+  kind text not null default 'video' check (kind in ('video', 'audio')),
+  -- 'manual' = an admin pasted the video ID into the Add class form;
+  -- 'youtube' = the sync function picked it up from the channel.
+  source text not null default 'manual' check (source in ('manual', 'youtube')),
+  -- When YouTube published it, not when we synced it — ordering on
+  -- created_at would bunch a whole sync run together at one timestamp.
+  youtube_published_at timestamptz,
   created_at timestamptz not null default now()
+);
+
+-- One class per video, so a re-run of the sync (or two overlapping runs)
+-- can never duplicate a class. The sync upserts against this.
+create unique index classes_youtube_id_key on classes (youtube_id);
+
+-- Config + bookmark for the YouTube sync (supabase/functions/
+-- sync-youtube-classes). Single-row: the primary key and the check
+-- together admit only `true`, so a second row is impossible.
+create table youtube_sync_state (
+  id boolean primary key default true check (id),
+  -- Channel ID ("UC...") or handle ("@name"). Null = not configured, and
+  -- the sync function exits without doing anything.
+  channel_id text,
+  -- Case-insensitive regex on the video title; a match makes it an audio
+  -- class. A column rather than a constant so the rule changes without a
+  -- code deploy.
+  audio_title_pattern text not null default '(kirtan|bhajan|audio only|audio-only)',
+  -- [[pattern, tag], ...], first match wins, supplies the filter chip.
+  tag_rules jsonb not null default
+    '[["^\\s*SB\\b","Srimad Bhagavatam"],
+      ["^\\s*BG\\b","Bhagavad Gita"],
+      ["^\\s*CC\\b","Caitanya Caritamrta"],
+      ["\\bkirtan\\b","Kirtan"]]'::jsonb,
+  -- Uploads older than this are ignored, so enabling the sync does not
+  -- import the entire back catalogue.
+  sync_since timestamptz not null default now(),
+  -- Surfaced on the admin Classes screen so a silently broken sync (bad
+  -- key, exhausted quota, renamed channel) is visible in the app.
+  last_run_at timestamptz,
+  last_success_at timestamptz,
+  last_error text,
+  last_inserted_count integer not null default 0,
+  updated_at timestamptz not null default now()
 );
 
 create table yatras (
@@ -180,7 +224,111 @@ begin
 end;
 $$;
 
+revoke execute on function mark_service_volunteer_completed(uuid) from public, anon;
 grant execute on function mark_service_volunteer_completed(uuid) to authenticated;
+
+-- =========================================================================
+-- set_devotee_admin() helper
+-- =========================================================================
+-- `is_admin` is not a client-writable column (see the grants under the
+-- devotees policies), so this is the only way to change admin standing from
+-- the app — the admin-side counterpart to
+-- mark_service_volunteer_completed(). Security definer for the write, with
+-- an explicit is_admin() gate as the authority check: the function bypasses
+-- RLS, so that gate is the whole protection. Refuses to demote the last
+-- remaining admin, which would lock every admin-only screen — and this
+-- function — out of the project.
+
+create function set_devotee_admin(p_devotee_id uuid, p_is_admin boolean)
+returns devotees
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  result devotees;
+  v_remaining_admins integer;
+begin
+  if not is_admin() then
+    raise exception 'Only an admin can change admin standing.';
+  end if;
+
+  if p_is_admin = false then
+    select count(*) into v_remaining_admins
+    from devotees
+    where is_admin and id <> p_devotee_id;
+
+    if v_remaining_admins = 0 then
+      raise exception 'Cannot remove the last remaining admin.';
+    end if;
+  end if;
+
+  update devotees
+  set is_admin = p_is_admin
+  where id = p_devotee_id
+  returning * into result;
+
+  if result.id is null then
+    raise exception 'Devotee not found';
+  end if;
+
+  return result;
+end;
+$$;
+
+revoke execute on function set_devotee_admin(uuid, boolean) from public, anon;
+grant execute on function set_devotee_admin(uuid, boolean) to authenticated;
+
+-- =========================================================================
+-- my_devotee_profile() helper
+-- =========================================================================
+-- The caller's own devotees row, in full. The column grant on devotees
+-- withholds email/mobile/age from a normal session for every row including
+-- its own, so this is how the profile screen and useProfile() get them.
+-- Definer-rights, hard-filtered to auth.uid(): it cannot return anyone
+-- else's row however it is called. Returns no row (not an error) when the
+-- signed-in user has no devotees row yet — that is the signal
+-- fetchOrCreateDevotee uses to self-provision on first login.
+
+create function my_devotee_profile()
+returns setof devotees
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select d.* from devotees d where d.id = auth.uid();
+$$;
+
+revoke execute on function my_devotee_profile() from public, anon;
+grant execute on function my_devotee_profile() to authenticated;
+
+-- =========================================================================
+-- admin_devotee_directory() helper
+-- =========================================================================
+-- The directory with contact details, for admins — the admin standing
+-- principle applied to a column grant, which cannot itself check who is
+-- asking. Definer-rights bypasses both RLS and the column grants, so the
+-- is_admin() check is the whole protection.
+
+create function admin_devotee_directory()
+returns setof devotees
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  if not is_admin() then
+    raise exception 'Admins only.';
+  end if;
+
+  return query select d.* from devotees d order by d.name;
+end;
+$$;
+
+revoke execute on function admin_devotee_directory() from public, anon;
+grant execute on function admin_devotee_directory() to authenticated;
 
 -- =========================================================================
 -- apply_to_service() helper
@@ -243,6 +391,7 @@ exception
 end;
 $$;
 
+revoke execute on function apply_to_service(uuid) from public, anon;
 grant execute on function apply_to_service(uuid) to authenticated;
 
 -- =========================================================================
@@ -253,7 +402,10 @@ grant execute on function apply_to_service(uuid) to authenticated;
 -- before they submit — service_volunteers_select only shows a non-admin
 -- their own rows, so without this the client has no way to see how many
 -- *other* devotees are already confirmed. Exposes only a count, never who's
--- confirmed, so it's safe for any authenticated devotee to call.
+-- confirmed, so it's safe for any authenticated devotee to call. Not safe
+-- for anon, though: Postgres hands EXECUTE to PUBLIC on every new function,
+-- so the revoke below is what actually keeps seva headcounts off the
+-- unauthenticated API.
 create function service_confirmed_count(p_service_id uuid)
 returns integer
 language sql
@@ -267,6 +419,7 @@ as $$
     and status = 'confirmed';
 $$;
 
+revoke execute on function service_confirmed_count(uuid) from public, anon;
 grant execute on function service_confirmed_count(uuid) to authenticated;
 
 -- =========================================================================
@@ -278,24 +431,85 @@ alter table services enable row level security;
 alter table service_volunteers enable row level security;
 alter table service_comments enable row level security;
 alter table classes enable row level security;
+alter table youtube_sync_state enable row level security;
 alter table yatras enable row level security;
 alter table notifications enable row level security;
 alter table notification_comments enable row level security;
 alter table admin_messages enable row level security;
 
--- devotees: every authenticated devotee can read the directory; a devotee
--- can only edit their own row; admin bypasses both.
+-- devotees: every authenticated devotee can see every devotee *row* — names,
+-- photos and admin badges are needed all over the app (comment authors,
+-- approval rows, message threads) — but not every *column*: contact details
+-- are withheld at the grant level below, because RLS has no column
+-- dimension. A devotee can only edit their own row; admin bypasses both.
+--
+-- The WITH CHECK clauses are load-bearing: without one, Postgres reuses
+-- USING as the check expression, and "this is my own row" stays true when
+-- the only change is `is_admin` flipping to true — i.e. any devotee could
+-- promote themselves. A non-admin may write their own row only while
+-- leaving `is_admin` false (already its value for them); changing admin
+-- standing goes through set_devotee_admin() instead.
 create policy devotees_select on devotees
   for select using (is_admin() or auth.uid() is not null);
 
 create policy devotees_insert on devotees
-  for insert with check (is_admin() or id = auth.uid());
+  for insert with check (
+    is_admin()
+    or (id = auth.uid() and is_admin = false)
+  );
 
 create policy devotees_update on devotees
-  for update using (is_admin() or id = auth.uid());
+  for update using (is_admin() or id = auth.uid())
+  with check (
+    is_admin()
+    or (id = auth.uid() and is_admin = false)
+  );
 
 create policy devotees_delete on devotees
   for delete using (is_admin());
+
+-- Second layer under the policies above, independent of RLS: `is_admin` is
+-- not a client-writable column at all. Postgres cannot subtract one column
+-- from a table-wide grant, so Supabase's default table-wide INSERT/UPDATE
+-- is revoked and re-granted column by column, minus `is_admin`. anon is
+-- revoked outright — RLS already rejected it (auth.uid() is null).
+--
+-- SELECT is column-scoped for the same reason, one step further: email,
+-- mobile, age and appsheet_id are personal data and a normal session cannot
+-- read them off this table at all, for anyone — including itself. Own-row
+-- detail comes from my_devotee_profile(), the admin view of the directory
+-- from admin_devotee_directory(), and everything about *other* devotees
+-- from the devotee_directory view below.
+--
+-- MAINTENANCE: a new devotees column has to be added to these lists, or it
+-- is invisible and read-only for clients — and if it holds personal data,
+-- deliberately leave it out of the select list.
+revoke select, insert, update on devotees from anon, authenticated;
+
+grant select (id, name, gender, avatar_url, is_admin, created_at)
+  on devotees to authenticated;
+
+grant insert (id, name, email, mobile, appsheet_id, gender, age, avatar_url, created_at),
+      update (id, name, email, mobile, appsheet_id, gender, age, avatar_url, created_at)
+  on devotees to authenticated;
+
+-- What one devotee sees of another. security_invoker = on, so the caller's
+-- own RLS and column privileges still apply — this view is a convenience,
+-- not a way around either. Keeping it explicit (rather than `select *`)
+-- also means a column added to devotees later stays out of the directory
+-- until someone puts it here on purpose.
+create view devotee_directory with (security_invoker = on) as
+  select
+    id,
+    name,
+    gender,
+    avatar_url,
+    is_admin,
+    created_at
+  from devotees;
+
+revoke all on devotee_directory from anon;
+grant select on devotee_directory to authenticated;
 
 -- services: readable by any authenticated devotee; admin-only writes.
 create policy services_select on services
@@ -311,13 +525,23 @@ create policy services_delete on services
   for delete using (is_admin());
 
 -- service_volunteers: a devotee can see/apply for themselves; admin sees and
--- can change any row to any status, always. Capacity is enforced client-side
--- only (soft warning), never at the RLS layer.
+-- can change any row to any status, always.
+--
+-- A devotee's own insert is pinned to 'pending': capacity and the
+-- closed-seva rule live in apply_to_service(), and that function is only
+-- the *sanctioned* path, not the only reachable one — without the status
+-- restriction a devotee could hand-write a 'confirmed' row and skip both
+-- checks. Going around the RPC now lands them in the approvals queue
+-- instead. apply_to_service() is security definer, so it is unaffected by
+-- this policy and still writes 'confirmed' when there is room.
 create policy service_volunteers_select on service_volunteers
   for select using (is_admin() or devotee_id = auth.uid());
 
 create policy service_volunteers_insert on service_volunteers
-  for insert with check (is_admin() or devotee_id = auth.uid());
+  for insert with check (
+    is_admin()
+    or (devotee_id = auth.uid() and status = 'pending')
+  );
 
 create policy service_volunteers_update on service_volunteers
   for update using (is_admin());
@@ -366,6 +590,19 @@ create policy classes_update on classes
 
 create policy classes_delete on classes
   for delete using (is_admin());
+
+-- youtube_sync_state: readable by any signed-in devotee (the Classes
+-- screen shows when the sync last ran; the YouTube API key is not here,
+-- it lives in the edge function's environment). Only an admin can
+-- retarget the channel or change the video/audio split rule. No insert or
+-- delete policy — the single row is created by the migration and is not
+-- meant to be replaced from the client. The sync function writes as the
+-- service role, which bypasses all of this.
+create policy youtube_sync_state_select on youtube_sync_state
+  for select using (auth.uid() is not null);
+
+create policy youtube_sync_state_update on youtube_sync_state
+  for update using (is_admin()) with check (is_admin());
 
 -- yatras: readable by any authenticated devotee; admin-only writes.
 create policy yatras_select on yatras
@@ -466,6 +703,8 @@ create index service_volunteers_reminder_lookup_idx
   on service_volunteers (service_id)
   where completed_at is null and status = 'confirmed';
 create index audio_tracks_folder_id_idx on audio_tracks (folder_id);
+create index classes_kind_published_idx
+  on classes (kind, youtube_published_at desc nulls last);
 
 -- =========================================================================
 -- Storage: avatars bucket

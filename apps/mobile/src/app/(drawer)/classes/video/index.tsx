@@ -1,9 +1,15 @@
 import { useMemo, useState } from "react";
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
-import { useClasses, useDeleteClass, useProfile, type SchoolClass } from "@space-kharagpur/api";
+import {
+  useClasses,
+  useDeleteClass,
+  useProfile,
+  type SchoolClass,
+} from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../../utils/confirm";
+import { YoutubeSyncStatus } from "../../../../components/YoutubeSyncStatus";
 
 const ALL_TAG = "All";
 // Not a real tag — a trailing row item so the "+" chip renders inline at
@@ -13,7 +19,9 @@ const ADD_SECTION_ITEM = "__add_section__";
 
 export default function ClassesScreen() {
   const { isAdmin } = useProfile();
-  const { data: classes, isLoading, error } = useClasses();
+  // Video tab only — audio classes come off the same YouTube channel and
+  // are listed under Classes -> Audio instead.
+  const { data: classes, isLoading, error } = useClasses("video");
   const [activeTag, setActiveTag] = useState(ALL_TAG);
   const deleteClass = useDeleteClass();
 
@@ -62,6 +70,7 @@ export default function ClassesScreen() {
 
   return (
     <View style={styles.container}>
+      <YoutubeSyncStatus />
       <FlatList
         horizontal
         showsHorizontalScrollIndicator={false}
