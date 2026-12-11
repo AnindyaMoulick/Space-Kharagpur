@@ -56,7 +56,11 @@
           "color": "#E67E22"
         }
       ],
-      "expo-updates"
+      "expo-updates",
+      "expo-font",
+      "expo-image",
+      "expo-web-browser",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

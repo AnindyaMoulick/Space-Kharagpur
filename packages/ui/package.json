@@ -13,12 +13,12 @@
     "@expo-google-fonts/cormorant-garamond": "^0.4.1",
     "@expo-google-fonts/ibm-plex-mono": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.2",
-    "@expo-google-fonts/lora": "^0.4.2",
-    "expo-font": "~57.0.1"
+    "@expo-google-fonts/lora": "^0.4.2"
   },
   "peerDependencies": {
     "react": "*",
-    "react-native": "*"
+    "react-native": "*",
+    "expo-font": "*"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",

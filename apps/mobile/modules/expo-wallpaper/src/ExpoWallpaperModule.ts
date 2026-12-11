@@ -1,4 +1,4 @@
-import { requireOptionalNativeModule } from "expo-modules-core";
+import { requireOptionalNativeModule } from "expo";
 
 interface ExpoWallpaperNativeModule {
   setWallpaper(localFileUri: string, target: string): Promise<void>;

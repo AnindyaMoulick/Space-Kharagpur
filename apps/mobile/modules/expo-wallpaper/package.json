@@ -6,9 +6,6 @@
   "types": "index.ts",
   "license": "UNLICENSED",
   "private": true,
-  "dependencies": {
-    "expo-modules-core": "*"
-  },
   "peerDependencies": {
     "expo": "*"
   }
