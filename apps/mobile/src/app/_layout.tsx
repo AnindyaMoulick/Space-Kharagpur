@@ -10,6 +10,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { colors, useAppFonts } from "@space-kharagpur/ui";
 import { useProfile, useSession } from "@space-kharagpur/api";
 import { usePushNotifications } from "../hooks/usePushNotifications";
+import { WelcomeOverlay } from "../components/WelcomeOverlay";
+import { UpdateBanner } from "../components/UpdateBanner";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -64,6 +66,8 @@ export default function RootLayout() {
       >
         <RootNavigator />
       </PersistQueryClientProvider>
+      <UpdateBanner />
+      <WelcomeOverlay />
     </GestureHandlerRootView>
   );
 }
