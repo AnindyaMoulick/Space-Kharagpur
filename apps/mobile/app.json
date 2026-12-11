@@ -64,6 +64,13 @@
     },
     "runtimeVersion": {
       "policy": "fingerprint"
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "afd69d6a-a955-40a9-a3f2-7852d31d1a97"
+      }
+    },
+    "owner": "anindyamoulick"
   }
 }
