@@ -27,7 +27,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_SOURCE = ROOT / "assets" / "icon-source" / "space-kharagpur-icon-master.png"
@@ -127,7 +127,22 @@ def main() -> None:
     art.resize((512, 512), Image.LANCZOS).save(store / "play-store-icon-512.png", optimize=True)
     adaptive_foreground(art).save(images / "android-icon-foreground.png", optimize=True)
     adaptive_background(art).save(images / "android-icon-background.png", optimize=True)
+    splash_icon(art).save(images / "splash-icon.png", optimize=True)
     print("done")
+
+
+def splash_icon(art: Image.Image) -> Image.Image:
+    """Native splash image: the artwork cropped to a circle. Android 12+
+    masks the splash icon to a circle anyway; doing it here makes older
+    Android and iOS match. WelcomeOverlay starts from this same circle and
+    grows it, so the handover is seamless."""
+    size = 1024
+    icon = art.resize((size, size), Image.LANCZOS).convert("RGBA")
+    scale = 4  # supersample the mask for a smooth edge
+    mask = Image.new("L", (size * scale, size * scale), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, size * scale - 1, size * scale - 1), fill=255)
+    icon.putalpha(mask.resize((size, size), Image.LANCZOS))
+    return icon
 
 
 if __name__ == "__main__":
