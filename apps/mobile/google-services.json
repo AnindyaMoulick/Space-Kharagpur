@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "851828285698",
+    "project_id": "space-kharagpur-a7ab4",
+    "storage_bucket": "space-kharagpur-a7ab4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:851828285698:android:11c9530ccec3e2984b221b",
+        "android_client_info": {
+          "package_name": "org.spacekharagpur.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCBGL2-yVoGR0S5mggwiW2dR9EvoXeL40E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
