@@ -1,7 +1,7 @@
 import { Link, Stack } from "expo-router";
 import { Pressable, Text } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
-import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { colors, fontFamily, spacing, typography } from "@space-kharagpur/ui";
 
 // Top-right shortcut back to the home dashboard, shown on every screen
 // in this stack.
@@ -20,12 +20,27 @@ function HomeButton() {
           justifyContent: "center",
           marginRight: spacing.md,
         }}
+        hitSlop={6}
       >
         <Text style={{ fontSize: 16 }}>🏠</Text>
       </Pressable>
     </Link>
   );
 }
+
+/**
+ * The Video screens keep the stack's own header colours — they sit on the
+ * same peach canvas as everything else — but take the section's condensed
+ * display face, which is the one piece of its own vocabulary they keep.
+ */
+const videoScreenOptions = {
+  headerTitleStyle: {
+    fontFamily: fontFamily.videoDisplay,
+    fontSize: 20,
+    letterSpacing: 0.6,
+    color: colors.text,
+  },
+} as const;
 
 // Wrapping classes/ in its own Stack keeps "create" as a child push within
 // "Classes" instead of leaking out as its own top-level drawer item — same
@@ -44,13 +59,25 @@ export default function ClassesLayout() {
         name="index"
         options={{ title: "Classes", headerLeft: () => <DrawerToggleButton tintColor={colors.text} /> }}
       />
-      <Stack.Screen name="video/index" options={{ title: "Video" }} />
-      <Stack.Screen name="video/create" options={{ title: "New Class" }} />
-      <Stack.Screen name="video/[classId]" options={{ title: "" }} />
-      <Stack.Screen name="audio/index" options={{ title: "Audio" }} />
+      {/* There's no video/index or audio/index screen: Videos and Audio are
+          two tabs on the index screen itself, not routes of their own. */}
+      {/* video/create doubles as the edit form (?classId=…), so its title
+          is set by the screen itself rather than here. */}
+      <Stack.Screen name="video/create" options={{ ...videoScreenOptions, title: "NEW CLASS" }} />
+      <Stack.Screen name="video/sections" options={{ ...videoScreenOptions, title: "SECTIONS" }} />
+      <Stack.Screen name="video/playlists" options={{ ...videoScreenOptions, title: "CHANNEL PLAYLISTS" }} />
+      <Stack.Screen
+        name="video/section/[sectionId]"
+        options={{ ...videoScreenOptions, title: "" }}
+      />
+      <Stack.Screen name="video/[classId]" options={{ ...videoScreenOptions, title: "" }} />
+      {/* Throwaway — work order item 7. Delete with the route once the
+          custom player ships or the phase is rescoped. */}
+      <Stack.Screen name="video/bridge-test" options={{ ...videoScreenOptions, title: "BRIDGE TEST" }} />
       <Stack.Screen name="audio/create" options={{ title: "Add Audio" }} />
       <Stack.Screen name="audio/create-folder" options={{ title: "New Folder" }} />
       <Stack.Screen name="audio/[folderId]" options={{ title: "" }} />
+      <Stack.Screen name="audio/play/[trackId]" options={{ title: "" }} />
     </Stack>
   );
 }

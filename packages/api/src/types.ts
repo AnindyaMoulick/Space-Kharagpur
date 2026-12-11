@@ -15,6 +15,9 @@ export type DarshanSlot =
   | "shayana"
   | "special";
 export type PushPlatform = "ios" | "android" | "web";
+export type SevaShift = "morning" | "midday" | "evening";
+export type SevaCategory = "altar" | "kitchen_prep" | "kitchen_cleaning" | "maintenance";
+export type SevaEligibility = "open_to_all" | "experienced_only" | "pujari_approval";
 
 // `type` (not `interface`) throughout: interfaces have no implicit index
 // signature, so they fail the `Record<string, unknown>` constraint
@@ -30,7 +33,10 @@ export type Devotee = {
   age: number | null;
   avatar_url: string | null;
   is_admin: boolean;
+  /** Opt-in for the "new Darshan published" push. */
   darshan_notifications_enabled: boolean;
+  /** Opt-in for the "new class on the channel" push. */
+  class_notifications_enabled: boolean;
   created_at: string;
 };
 
@@ -58,6 +64,65 @@ export type ServiceVolunteer = {
   created_at: string;
 };
 
+/**
+ * One seva slot on one calendar day. Separate from Service on purpose: a
+ * Service is an open-ended opportunity you apply to, a DailySeva is a slot
+ * that's either free or taken the moment it's tapped.
+ */
+export type DailySeva = {
+  id: string;
+  /** ISO date string ("YYYY-MM-DD"), not a timestamp — a slot belongs to a day. */
+  seva_date: string;
+  shift: SevaShift;
+  title: string;
+  category: SevaCategory;
+  /**
+   * The line under the title on the card. Usually the category's own label,
+   * but sometimes narrower than the fixed category list can express ("Next
+   * Day Prep", "Night Closure"). Null falls back to the category label.
+   */
+  subcategory: string | null;
+  /** Postgres `time` — "05:00:00", not a full timestamp. */
+  start_time: string;
+  end_time: string;
+  capacity: number;
+  eligibility: SevaEligibility;
+  /**
+   * Devotees who signed up at the temple desk instead of in the app. They
+   * occupy real slots, so they count toward capacity, but have no booking
+   * row. Never returned to the client — it's folded into slots_booked.
+   */
+  offline_booked: number;
+  /** Drives the "URGENT NEED" tag — a temple-side judgement, not a fill ratio. */
+  is_urgent: boolean;
+  created_by: string | null;
+  created_at: string;
+};
+
+/**
+ * What the schedule screen actually renders: a DailySeva with its occupancy
+ * resolved. `slots_booked` counts everyone (offline_booked + booking rows),
+ * which only daily_sevas_for_date() can see — RLS hides other devotees'
+ * bookings from a client-side count.
+ */
+export type ScheduledSeva = Omit<DailySeva, "offline_booked"> & {
+  slots_booked: number;
+  is_booked_by_me: boolean;
+};
+
+/** A ScheduledSeva the caller has booked, carrying the booking row's own id. */
+export type BookedSeva = ScheduledSeva & {
+  booking_id: string;
+  booked_at: string;
+};
+
+export type DailySevaBooking = {
+  id: string;
+  seva_id: string;
+  devotee_id: string;
+  created_at: string;
+};
+
 export type ServiceComment = {
   id: string;
   service_id: string;
@@ -67,17 +132,146 @@ export type ServiceComment = {
   created_at: string;
 };
 
+/** Where a class or audio track came from — an admin's own entry, or the YouTube channel sync. */
+export type ContentSource = "manual" | "youtube";
+
+/**
+ * The Video tab's top-level grouping. Add one here and it appears
+ * everywhere — the section manager's picker, the add-class form, the
+ * browse screen — with no migration: `classes.category` and
+ * `class_sections.category` are plain text columns precisely so this list
+ * is the only place a category is declared.
+ *
+ * "other" is the catch-all and should stay last; unfiled synced videos
+ * (category null) are shown under it.
+ */
+export const CLASS_CATEGORIES = [
+  { key: "bhagavad_gita", label: "Bhagavad Gita" },
+  { key: "bhagavatam", label: "Bhagavatam" },
+  { key: "other", label: "Other" },
+] as const;
+
+export type ClassCategory = (typeof CLASS_CATEGORIES)[number]["key"];
+
+/** Display name for a stored category slug, tolerant of one added after this build shipped. */
+export function classCategoryLabel(key: string | null | undefined): string {
+  if (!key) return "Other";
+  const known = CLASS_CATEGORIES.find((category) => category.key === key);
+  if (known) return known.label;
+  return key
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+/** A section of the Video tab — "Chapter 1" under Bhagavad Gita, say. */
+export type ClassSection = {
+  id: string;
+  name: string;
+  category: string;
+  /** Sort order within its category; ties fall back to name. */
+  position: number;
+  /**
+   * Set when this section mirrors a YouTube playlist: the sync files that
+   * playlist's items into this section. Null = a manual-only section.
+   */
+  youtube_playlist_id: string | null;
+  /**
+   * "youtube" for a section the sync created from a channel playlist,
+   * "manual" for one an admin typed. Only a "youtube" section ever follows
+   * a playlist rename, and only until an admin edits it.
+   */
+  source: "manual" | "youtube";
+  created_at: string;
+  updated_at: string;
+};
+
+/** A point in a video the scrubber can be divided at. `t` is seconds in. */
+export type Chapter = {
+  t: number;
+  label: string;
+};
+
+/**
+ * An admin's chapters win outright when they exist — null (not []) is what
+ * "nobody has overridden this" looks like, which is why the column is
+ * nullable and this is a coalesce rather than a merge.
+ */
+export function resolveChapters(item: {
+  chapters_manual: Chapter[] | null;
+  chapters_auto: Chapter[];
+}): Chapter[] {
+  return item.chapters_manual ?? item.chapters_auto ?? [];
+}
+
 export type SchoolClass = {
   id: string;
   title: string;
-  tag: string | null;
+  /** Mirrors the section's category when one is set; null = not filed yet. */
+  category: string | null;
+  section_id: string | null;
+  /** Manual sort order within the section; equal values fall back to created_at desc. */
+  position: number;
   youtube_id: string;
+  source: ContentSource;
+  /**
+   * Synced rows can't be hard-deleted — the video is still on the channel,
+   * so the next sync would re-insert it. Admin delete hides them instead;
+   * every listing filters on hidden = false.
+   */
+  hidden: boolean;
+  /**
+   * Which admin added it. Null on YouTube-synced rows and on anything
+   * predating the column — record-keeping only, since every write to this
+   * table is admin-only.
+   */
+  created_by: string | null;
+  /** For synced rows this is the video's YouTube publish time, not the insert time. */
   created_at: string;
+  /**
+   * Equality with created_at is the sync's "no human has edited this row"
+   * test, which is why the metadata refresh never stamps it.
+   */
+  updated_at: string;
+
+  // ---- videos.list metadata, refreshed on every sync -----------------
+
+  description: string;
+  /** Null on rows that predate the metadata sync — distinct from a real 0. */
+  duration_s: number | null;
+  thumb_url: string | null;
+  view_count: number;
+  published_at: string | null;
+  /** duration_s <= 60. Filtered out of listings; never conflated with hidden. */
+  is_short: boolean;
+  /** Whether the "new class" push has already gone out for this row. */
+  notified: boolean;
+  /** Parsed from the description by the sync. See resolveChapters(). */
+  chapters_auto: Chapter[];
+  /** An admin's override, authored in the app. Null = no override. */
+  chapters_manual: Chapter[] | null;
+  /**
+   * Set when the channel stopped listing this video. Distinct from
+   * `hidden`, which means an admin deleted it here — the app should be
+   * able to tell "YouTube lost it" from "we removed it".
+   */
+  removed_at: string | null;
+};
+
+/** One row per section (plus a `section_id: null` row for unsorted videos) from class_section_overview(). */
+export type ClassSectionOverview = {
+  section_id: string | null;
+  video_count: number;
+  latest_youtube_id: string | null;
+  latest_created_at: string | null;
 };
 
 export type AudioFolder = {
   id: string;
   name: string;
+  source: ContentSource;
+  /** Set only on the folder mirroring the synced YouTube audio playlist. */
+  youtube_playlist_id: string | null;
   created_at: string;
 };
 
@@ -86,9 +280,30 @@ export type AudioTrack = {
   title: string;
   /** null = ungrouped — not in any folder. */
   folder_id: string | null;
-  /** Path within the "audio" storage bucket, not a full URL — see getAudioPublicUrl(). */
-  storage_path: string;
+  /**
+   * Path within the "audio" storage bucket, not a full URL — see
+   * getAudioPublicUrl(). Null on synced tracks, which stream from YouTube
+   * instead of having a file of their own (exactly one of this and
+   * youtube_id is set — the DB enforces it).
+   */
+  storage_path: string | null;
+  youtube_id: string | null;
+  source: ContentSource;
+  /** Same soft-delete reasoning as SchoolClass.hidden. */
+  hidden: boolean;
   created_at: string;
+};
+
+/** Single-row bookkeeping the sync-youtube edge function writes after each run. */
+export type YoutubeSyncState = {
+  id: number;
+  uploads_playlist_id: string | null;
+  last_run_at: string | null;
+  last_success_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+  videos_added: number;
+  audio_added: number;
 };
 
 export type Darshan = {
@@ -98,9 +313,23 @@ export type Darshan = {
   slot: DarshanSlot;
   title: string | null;
   caption: string | null;
-  /** Path within the "darshan-images" storage bucket — see getDarshanImageUrl(). */
-  image_path: string;
+  /**
+   * Path within the "darshan-images" storage bucket. Null on anything
+   * uploaded after the Google Drive switch — those carry drive_file_id
+   * instead. Use getDarshanImageSource(), which picks the right backend.
+   */
+  image_path: string | null;
   thumb_path: string | null;
+  /**
+   * Google Drive file id. The bytes live in the temple's Drive; the app
+   * reads them through the `darshan-image` edge function, which checks the
+   * caller's session and streams the file — the Drive folder itself is never
+   * public and no devotee signs in to Google.
+   */
+  drive_file_id: string | null;
+  drive_thumb_file_id: string | null;
+  /** The year/month Drive folder the file was filed into. */
+  drive_folder_id: string | null;
   width: number | null;
   height: number | null;
   /** Who added this — any signed-in devotee, not just admin. Null if that account was later deleted. */
@@ -182,14 +411,32 @@ export interface Database {
         ServiceVolunteer,
         Partial<ServiceVolunteer> & { service_id: string; devotee_id: string; status: VolunteerStatus }
       >;
+      daily_sevas: Table<
+        DailySeva,
+        Partial<DailySeva> & {
+          seva_date: string;
+          shift: SevaShift;
+          title: string;
+          category: SevaCategory;
+          start_time: string;
+          end_time: string;
+          capacity: number;
+        }
+      >;
+      daily_seva_bookings: Table<
+        DailySevaBooking,
+        Partial<DailySevaBooking> & { seva_id: string; devotee_id: string }
+      >;
       service_comments: Table<
         ServiceComment,
         Partial<ServiceComment> & { service_id: string; devotee_id: string; message: string }
       >;
       classes: Table<SchoolClass, Partial<SchoolClass> & { title: string; youtube_id: string }>;
+      class_sections: Table<ClassSection, Partial<ClassSection> & { name: string; category: string }>;
       audio_folders: Table<AudioFolder, Partial<AudioFolder> & { name: string }>;
-      audio_tracks: Table<AudioTrack, Partial<AudioTrack> & { title: string; storage_path: string }>;
-      darshans: Table<Darshan, Partial<Darshan> & { darshan_date: string; slot: DarshanSlot; image_path: string }>;
+      audio_tracks: Table<AudioTrack, Partial<AudioTrack> & { title: string }>;
+      youtube_sync_state: Table<YoutubeSyncState, Partial<YoutubeSyncState> & { id: number }>;
+      darshans: Table<Darshan, Partial<Darshan> & { darshan_date: string; slot: DarshanSlot }>;
       darshan_favorites: Table<DarshanFavorite, Partial<DarshanFavorite> & { devotee_id: string; darshan_id: string }>;
       device_push_tokens: Table<
         DevicePushToken,
@@ -222,6 +469,26 @@ export interface Database {
       service_confirmed_count: {
         Args: { p_service_id: string };
         Returns: number;
+      };
+      daily_sevas_for_date: {
+        Args: { p_date: string };
+        Returns: ScheduledSeva[];
+      };
+      my_daily_seva_bookings: {
+        Args: Record<string, never>;
+        Returns: BookedSeva[];
+      };
+      book_daily_seva: {
+        Args: { p_seva_id: string };
+        Returns: DailySevaBooking;
+      };
+      class_section_overview: {
+        Args: Record<string, never>;
+        Returns: ClassSectionOverview[];
+      };
+      search_classes: {
+        Args: { q: string };
+        Returns: SchoolClass[];
       };
     };
     Enums: Record<string, never>;

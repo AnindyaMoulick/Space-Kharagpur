@@ -47,6 +47,10 @@ function DrawerContent(props: DrawerContentComponentProps) {
 export default function DrawerLayout() {
   const { isAdmin } = useProfile();
 
+  return <DrawerNavigator isAdmin={isAdmin} />;
+}
+
+function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
   return (
     <Drawer
       drawerContent={DrawerContent}
@@ -60,11 +64,21 @@ export default function DrawerLayout() {
         drawerLabelStyle: { ...typography.bodyMedium },
       }}
     >
-      <Drawer.Screen name="index" options={{ title: "Space Kharagpur", drawerLabel: "Home" }} />
+      {/* Home draws its own header — greeting, paisley watermark, avatar —
+          so the navigator's one would just stack a second bar above it. The
+          menu button lives inside that custom header instead. */}
+      <Drawer.Screen
+        name="index"
+        options={{ title: "Space Kharagpur", drawerLabel: "Home", headerShown: false }}
+      />
       {/* seva/, classes/, and darshan/ each manage their own header via a
           nested Stack (see their _layout.tsx) — headerShown: false here
           avoids a double header for those sections. */}
       <Drawer.Screen name="seva" options={{ drawerLabel: "Seva", headerShown: false }} />
+      <Drawer.Screen
+        name="daily-seva"
+        options={{ drawerLabel: "Daily Seva", headerShown: false }}
+      />
       <Drawer.Screen name="classes" options={{ drawerLabel: "Classes", headerShown: false }} />
       <Drawer.Screen name="darshan" options={{ drawerLabel: "Darshan", headerShown: false }} />
       <Drawer.Screen

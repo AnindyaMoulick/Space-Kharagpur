@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Link } from "expo-router";
+import { Link, router } from "expo-router";
 import {
+  isYoutubeTrack,
   useAudioFolders,
   useAudioTracks,
   useDeleteAudioFolder,
@@ -11,11 +12,21 @@ import {
   type AudioTrack,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
-import { confirmDestructive } from "../../../../utils/confirm";
-import { useTrackPlayer } from "../../../../hooks/useTrackPlayer";
-import { NowPlayingBar } from "../../../../components/NowPlayingBar";
+import { confirmDestructive } from "../../utils/confirm";
+import { useTrackPlayer } from "../../hooks/useTrackPlayer";
+import { NowPlayingBar } from "../NowPlayingBar";
 
-export default function AudioLibraryScreen() {
+/**
+ * The "Audio" half of the Classes screen (see ../../app/(drawer)/classes/index.tsx).
+ *
+ * Two kinds of track live here side by side. Uploaded ones stream from the
+ * storage bucket and play inline, right in the list, with the Now Playing
+ * bar at the bottom. Synced ones came from the YouTube audio playlist and
+ * have no file of their own, so tapping those opens the player screen
+ * instead — that's the only place a YouTube stream can play. Synced tracks
+ * all sit inside the one folder mirroring that playlist.
+ */
+export function AudioTab() {
   const { isAdmin } = useProfile();
   const { data: folders, isLoading: foldersLoading, error: foldersError } = useAudioFolders();
   const { data: tracks, isLoading: tracksLoading, error: tracksError } = useAudioTracks();
@@ -48,7 +59,9 @@ export default function AudioLibraryScreen() {
   const handleDeleteTrack = async (track: AudioTrack) => {
     const confirmed = await confirmDestructive(
       "Delete this audio?",
-      `"${track.title}" will be removed for everyone. This can't be undone.`,
+      isYoutubeTrack(track)
+        ? `"${track.title}" will be removed from the app for everyone, and won't come back on the next YouTube sync. The video stays on the channel.`
+        : `"${track.title}" will be removed for everyone. This can't be undone.`,
     );
     if (!confirmed) return;
     deleteTrack.mutate(track, {
@@ -56,6 +69,14 @@ export default function AudioLibraryScreen() {
         Alert.alert("Couldn't delete", error instanceof Error ? error.message : "Please try again.");
       },
     });
+  };
+
+  const openTrack = (track: AudioTrack) => {
+    if (isYoutubeTrack(track)) {
+      router.push({ pathname: "/classes/audio/play/[trackId]", params: { trackId: track.id } });
+      return;
+    }
+    select(track);
   };
 
   if (foldersLoading || tracksLoading) {
@@ -110,16 +131,21 @@ export default function AudioLibraryScreen() {
                   asChild
                 >
                   <Pressable style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}>
-                    <Text style={styles.folderIcon}>📁</Text>
+                    <Text style={styles.folderIcon}>{folder.source === "youtube" ? "▶️" : "📁"}</Text>
                     <View style={styles.rowBody}>
                       <Text style={styles.rowTitle}>{folder.name}</Text>
                       <Text style={styles.rowSubtitle}>
                         {trackCountByFolder.get(folder.id) ?? 0} audio
+                        {folder.source === "youtube" ? " · from YouTube" : ""}
                       </Text>
                     </View>
                   </Pressable>
                 </Link>
-                {isAdmin ? (
+                {/* No delete on the synced folder: the sync would just
+                    re-create it on the next run, while its tracks stayed
+                    behind as ungrouped strays. Individual synced tracks can
+                    still be removed. */}
+                {isAdmin && folder.source !== "youtube" ? (
                   <Pressable
                     style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
                     onPress={() => handleDeleteFolder(folder)}
@@ -146,7 +172,7 @@ export default function AudioLibraryScreen() {
                 track={track}
                 isActive={activeTrack?.id === track.id}
                 isPlaying={activeTrack?.id === track.id && status.playing}
-                onPress={() => select(track)}
+                onPress={() => openTrack(track)}
                 isAdmin={isAdmin}
                 onDelete={() => handleDeleteTrack(track)}
                 isDeleting={deleteTrack.isPending && deleteTrack.variables?.id === track.id}
@@ -187,6 +213,7 @@ function TrackRow({
         <Text style={styles.folderIcon}>{isPlaying ? "⏸" : "▶"}</Text>
         <View style={styles.rowBody}>
           <Text style={[styles.rowTitle, isActive && styles.rowTitleActive]}>{track.title}</Text>
+          {isYoutubeTrack(track) ? <Text style={styles.rowSubtitle}>From YouTube</Text> : null}
         </View>
       </Pressable>
       {isAdmin ? (

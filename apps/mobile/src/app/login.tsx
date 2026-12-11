@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -28,16 +27,20 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [gender, setGender] = useState<DevoteeGender | null>(null);
+  // Shown inline rather than via Alert.alert, which is a no-op on web —
+  // there a failed sign-in used to look like nothing happened at all.
+  const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+
+  const errorText = (error: unknown) =>
+    error instanceof Error ? error.message : "Something went wrong. Please try again.";
 
   const handleGoogleSignIn = async () => {
     setIsSigningIn(true);
+    setMessage(null);
     try {
       await signInWithGoogle();
     } catch (error) {
-      Alert.alert(
-        "Sign-in failed",
-        error instanceof Error ? error.message : "Something went wrong. Please try again.",
-      );
+      setMessage({ kind: "error", text: `Sign-in failed: ${errorText(error)}` });
     } finally {
       setIsSigningIn(false);
     }
@@ -47,21 +50,22 @@ export default function LoginScreen() {
     if (!email.trim() || !password) return;
     if (emailMode === "sign-up" && (!name.trim() || !gender)) return;
     setIsSigningIn(true);
+    setMessage(null);
     try {
       if (emailMode === "sign-up") {
         await signUpWithEmail(email.trim(), password, name.trim(), gender as DevoteeGender);
-        Alert.alert(
-          "Check your email",
-          "If email confirmation is enabled for this project, confirm your address before signing in. Otherwise you're signed in already.",
-        );
+        setMessage({
+          kind: "info",
+          text: "Check your email. If email confirmation is enabled for this project, confirm your address before signing in. Otherwise you're signed in already.",
+        });
       } else {
         await signInWithEmail(email.trim(), password);
       }
     } catch (error) {
-      Alert.alert(
-        emailMode === "sign-up" ? "Couldn't create account" : "Sign-in failed",
-        error instanceof Error ? error.message : "Something went wrong. Please try again.",
-      );
+      setMessage({
+        kind: "error",
+        text: `${emailMode === "sign-up" ? "Couldn't create account" : "Sign-in failed"}: ${errorText(error)}`,
+      });
     } finally {
       setIsSigningIn(false);
     }
@@ -185,6 +189,15 @@ export default function LoginScreen() {
               {isSigningIn ? "Please wait…" : emailMode === "sign-up" ? "Create account" : "Sign in"}
             </Text>
           </Pressable>
+
+          {message && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.message, message.kind === "error" && styles.messageError]}
+            >
+              {message.text}
+            </Text>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -292,5 +305,13 @@ const styles = StyleSheet.create({
   outlineButtonText: {
     ...typography.bodyMedium,
     color: colors.saffron[600],
+  },
+  message: {
+    ...typography.body,
+    color: colors.neutral[600],
+    textAlign: "center",
+  },
+  messageError: {
+    color: colors.semantic.danger,
   },
 });

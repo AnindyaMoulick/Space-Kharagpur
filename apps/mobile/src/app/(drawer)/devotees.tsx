@@ -91,6 +91,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: spacing.lg,
+    paddingBottom: spacing.huge,
   },
   centered: {
     flex: 1,

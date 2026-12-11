@@ -34,7 +34,16 @@ export default function UploadDarshanScreen() {
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [picked, setPicked] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [keepOriginal, setKeepOriginal] = useState(false);
+  /**
+   * The stage the upload is in, shown verbatim on the button. Named stages
+   * rather than a bare spinner because the slow part is invisible: "Uploading
+   * to Drive…" is the difference between a stalled app and a working one on a
+   * temple wifi connection.
+   */
+  const [stage, setStage] = useState<null | "preparing" | "uploading" | "storing">(null);
+  const [progress, setProgress] = useState(0);
+  const isProcessing = stage !== null;
 
   const createDarshan = useCreateDarshan();
   const updateDarshan = useUpdateDarshan();
@@ -71,7 +80,8 @@ export default function UploadDarshanScreen() {
 
   const handleSubmit = async () => {
     if (!picked) return;
-    setIsProcessing(true);
+    setStage("preparing");
+    setProgress(0);
     try {
       // Compress client-side before upload — both a display-quality main
       // image and a small thumb for grid/archive contexts, per the spec.
@@ -79,7 +89,14 @@ export default function UploadDarshanScreen() {
       // (manipulate().resize().renderAsync().saveAsync()), not the old
       // single manipulateAsync() call — see AGENTS.md re: verify against
       // the installed SDK's docs.
-      const main = await manipulate(picked.uri, MAIN_MAX_DIMENSION, 0.85);
+      //
+      // "Keep original quality" skips the main resize (the thumb is still
+      // generated — a grid must never pull a full-resolution file). The
+      // server's size cap still applies, and a phone camera original can
+      // exceed it, which is why this is opt-in rather than the default.
+      const main = keepOriginal
+        ? { uri: picked.uri, width: picked.width, height: picked.height }
+        : await manipulate(picked.uri, MAIN_MAX_DIMENSION, 0.85);
       const thumb = await manipulate(picked.uri, THUMB_MAX_DIMENSION, 0.7);
 
       const [mainBlob, thumbBlob] = await Promise.all([
@@ -87,18 +104,24 @@ export default function UploadDarshanScreen() {
         fetch(thumb.uri).then((r) => r.blob()),
       ]);
 
+      setStage("uploading");
       await createDarshan.mutateAsync({
-        devoteeId: devotee.id,
         darshanDate,
         slot,
         title: title.trim() || null,
         caption: caption.trim() || null,
         image: mainBlob,
-        imageContentType: "image/jpeg",
+        imageContentType: mainBlob.type || "image/jpeg",
         thumb: thumbBlob,
         thumbContentType: "image/jpeg",
         width: main.width,
         height: main.height,
+        onProgress: (fraction) => {
+          setProgress(fraction);
+          // Bytes are all out; the wait from here is Drive writing the file
+          // and the row being inserted.
+          if (fraction >= 1) setStage("storing");
+        },
       });
 
       setPicked(null);
@@ -107,15 +130,26 @@ export default function UploadDarshanScreen() {
       Alert.alert(
         "Uploaded",
         isAdmin
-          ? "Darshan uploaded — publish it below when it's ready to show."
+          ? "Darshan uploaded to Drive — publish it below when it's ready to show."
           : "Darshan uploaded — an admin will review and publish it.",
       );
     } catch (error) {
-      Alert.alert("Couldn't upload", error instanceof Error ? error.message : "Please try again.");
+      Alert.alert(
+        "Upload failed",
+        error instanceof Error ? `${error.message}` : "Please try again.",
+      );
     } finally {
-      setIsProcessing(false);
+      setStage(null);
+      setProgress(0);
     }
   };
+
+  const submitLabel = (() => {
+    if (stage === "preparing") return "Preparing photo…";
+    if (stage === "uploading") return `Uploading… ${Math.round(progress * 100)}%`;
+    if (stage === "storing") return "Saving to Drive…";
+    return "Add Darshan Photo";
+  })();
 
   const handleTogglePublish = (darshan: Darshan) => {
     updateDarshan.mutate(
@@ -170,6 +204,21 @@ export default function UploadDarshanScreen() {
         )}
       </Pressable>
 
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={styles.switchLabel}>Keep original quality</Text>
+          <Text style={styles.hint}>
+            Uploads the photo untouched instead of resizing it to {MAIN_MAX_DIMENSION}px. Slower, and
+            a large original may be rejected by the size limit.
+          </Text>
+        </View>
+        <Switch
+          value={keepOriginal}
+          onValueChange={setKeepOriginal}
+          trackColor={{ true: colors.saffron[500] }}
+        />
+      </View>
+
       <Text style={styles.label}>Title (optional)</Text>
       <TextInput
         style={styles.input}
@@ -194,8 +243,14 @@ export default function UploadDarshanScreen() {
         onPress={handleSubmit}
         disabled={!canSubmit}
       >
-        <Text style={styles.submitButtonText}>{isProcessing ? "Uploading…" : "Add Darshan Photo"}</Text>
+        <Text style={styles.submitButtonText}>{submitLabel}</Text>
       </Pressable>
+
+      {stage === "uploading" ? (
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
+        </View>
+      ) : null}
 
       {existingForDate && existingForDate.length > 0 ? (
         <>
@@ -330,6 +385,35 @@ const styles = StyleSheet.create({
   submitButtonText: {
     ...typography.bodyMedium,
     color: colors.card,
+  },
+  switchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  switchText: {
+    flex: 1,
+  },
+  switchLabel: {
+    ...typography.bodyMedium,
+    color: colors.text,
+  },
+  hint: {
+    ...typography.caption,
+    color: colors.neutral[500],
+    marginTop: 2,
+  },
+  progressTrack: {
+    height: 6,
+    borderRadius: radii.full,
+    backgroundColor: colors.neutral[200],
+    overflow: "hidden",
+    marginTop: spacing.sm,
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: colors.saffron[500],
   },
   sectionTitle: {
     ...typography.label,

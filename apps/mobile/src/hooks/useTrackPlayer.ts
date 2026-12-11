@@ -9,6 +9,11 @@ import { getAudioPublicUrl, type AudioTrack } from "@space-kharagpur/api";
  * whichever screen calls this (audio/index, audio/[folderId]), so
  * playback stops on navigating away — no cross-screen background
  * playback, that's out of scope here.
+ *
+ * Uploaded tracks only. A YouTube-sourced track has no file in the bucket,
+ * so it can't be loaded here at all — callers send those to the YouTube
+ * player screen instead (see isYoutubeTrack); select() ignores them rather
+ * than replacing the current source with nothing.
  */
 export function useTrackPlayer() {
   const [activeTrack, setActiveTrack] = useState<AudioTrack | null>(null);
@@ -17,6 +22,7 @@ export function useTrackPlayer() {
 
   const select = useCallback(
     (track: AudioTrack) => {
+      if (!track.storage_path) return;
       if (activeTrack?.id === track.id) {
         if (status.playing) {
           player.pause();

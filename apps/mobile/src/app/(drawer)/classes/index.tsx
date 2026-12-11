@@ -1,40 +1,59 @@
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { Link, type Href } from "expo-router";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { VideoTab } from "../../../components/classes/VideoTab";
+import { AudioTab } from "../../../components/classes/AudioTab";
 
-interface Tile {
-  key: string;
-  label: string;
-  href: Href;
-  color: string;
-}
+type ClassesTab = "video" | "audio";
 
-const TILES: Tile[] = [
-  { key: "video", label: "Video", href: "/classes/video", color: "C96B1D" },
-  { key: "audio", label: "Audio", href: "/classes/audio", color: "8C7222" },
+const TABS: Array<{ key: ClassesTab; label: string }> = [
+  { key: "video", label: "Videos" },
+  { key: "audio", label: "Audio" },
 ];
 
-/** Same square-tile size as the home screen's own tiles — this screen is a hub, just one level deeper. */
-const TILE_SIZE = 200;
+/**
+ * Classes = two side-by-side tabs across the top, Videos first. Both halves
+ * are components on this one screen rather than pushed routes, so switching
+ * between them is instant and doesn't stack a back arrow between them.
+ *
+ * Opening this screen does *not* pull the channel. The YouTube sync runs
+ * only when an admin taps "Sync now" on the Video tab, so this screen costs
+ * the same two small queries whether a devotee or an admin opens it.
+ */
+export default function ClassesScreen() {
+  const [activeTab, setActiveTab] = useState<ClassesTab>("video");
 
-export default function ClassesHubScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.subtitle}>Watch recorded classes or listen to audio.</Text>
-      <View style={styles.grid}>
-        {TILES.map((tile) => (
-          <Link key={tile.key} href={tile.href} asChild>
-            <Pressable style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}>
-              <Image
-                source={{
-                  uri: `https://placehold.co/400x400/${tile.color}/FFFFFF?text=${encodeURIComponent(tile.label)}`,
-                }}
-                style={styles.tileImage}
-              />
-              <Text style={styles.tileLabel}>{tile.label}</Text>
+      <View style={styles.tabBar}>
+        {TABS.map((tab) => {
+          const isActive = tab.key === activeTab;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => setActiveTab(tab.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              style={({ pressed }) => [
+                styles.tab,
+                isActive && styles.tabActive,
+                pressed && !isActive && styles.tabPressed,
+              ]}
+            >
+              <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>{tab.label}</Text>
             </Pressable>
-          </Link>
-        ))}
+          );
+        })}
+      </View>
+
+      {/* Both stay mounted, hidden with display: none rather than
+          unmounted, so switching tabs keeps each side's scroll position and
+          section filter — and, on Audio, doesn't cut off a playing track. */}
+      <View style={[styles.tabPanel, activeTab !== "video" && styles.tabPanelHidden]}>
+        <VideoTab />
+      </View>
+      <View style={[styles.tabPanel, activeTab !== "audio" && styles.tabPanelHidden]}>
+        <AudioTab />
       </View>
     </View>
   );
@@ -44,35 +63,43 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.neutral[50],
-    padding: spacing.xl,
   },
-  subtitle: {
-    ...typography.body,
-    color: colors.neutral[500],
-    marginBottom: spacing.xl,
-  },
-  grid: {
+  tabBar: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.lg,
+    gap: spacing.sm,
+    padding: spacing.md,
+    backgroundColor: colors.neutral[0],
+    borderBottomWidth: 1,
+    borderBottomColor: colors.neutral[200],
   },
-  tile: {
-    width: TILE_SIZE,
+  tab: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.neutral[200],
+    backgroundColor: colors.neutral[0],
     alignItems: "center",
+    justifyContent: "center",
   },
-  tilePressed: {
-    opacity: 0.7,
+  tabActive: {
+    backgroundColor: colors.saffron[500],
+    borderColor: colors.saffron[500],
   },
-  tileImage: {
-    width: TILE_SIZE,
-    height: TILE_SIZE,
-    borderRadius: radii.lg,
-    backgroundColor: colors.neutral[200],
+  tabPressed: {
+    backgroundColor: colors.neutral[100],
   },
-  tileLabel: {
-    ...typography.label,
-    color: colors.neutral[700],
-    marginTop: spacing.sm,
-    textAlign: "center",
+  tabLabel: {
+    ...typography.bodyMedium,
+    color: colors.neutral[600],
+  },
+  tabLabelActive: {
+    color: colors.neutral[0],
+  },
+  tabPanel: {
+    flex: 1,
+  },
+  tabPanelHidden: {
+    display: "none",
   },
 });

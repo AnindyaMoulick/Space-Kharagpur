@@ -207,6 +207,7 @@ const styles = StyleSheet.create({
   listContent: {
     padding: spacing.lg,
     gap: spacing.sm,
+    paddingBottom: spacing.huge,
   },
   message: {
     ...typography.h2,

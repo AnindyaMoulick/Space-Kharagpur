@@ -43,6 +43,7 @@ export async function fetchAudioTracks(): Promise<AudioTrack[]> {
   const { data, error } = await supabase
     .from("audio_tracks")
     .select("*")
+    .eq("hidden", false)
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data;
@@ -70,6 +71,15 @@ export function useAudioTrack(id: string | undefined) {
 export function getAudioPublicUrl(storagePath: string): string {
   const { data } = supabase.storage.from("audio").getPublicUrl(storagePath);
   return data.publicUrl;
+}
+
+/**
+ * A synced track has no file in the bucket — it streams from YouTube — so
+ * it can't go through expo-audio like an uploaded one. Screens use this to
+ * decide between inline playback and pushing to the YouTube player screen.
+ */
+export function isYoutubeTrack(track: AudioTrack): boolean {
+  return track.source === "youtube" && track.youtube_id !== null;
 }
 
 /** Admin-only (audio_folders_insert RLS is `is_admin()`). */
@@ -144,19 +154,30 @@ export function useCreateAudioTrack() {
 }
 
 /**
- * Admin-only. Removes the storage object first on a best-effort basis (a
- * storage hiccup shouldn't block deleting the row the admin actually asked
- * to delete — an orphaned file is a much smaller problem than a delete
- * button that silently does nothing).
+ * Admin-only. An uploaded track is really deleted, removing the storage
+ * object first on a best-effort basis (a storage hiccup shouldn't block
+ * deleting the row the admin actually asked to delete — an orphaned file
+ * is a much smaller problem than a delete button that silently does
+ * nothing). A synced track is hidden instead, for the same reason as
+ * classes: the video is still in the YouTube playlist, so a real delete
+ * would just come back on the next sync.
  */
 export function useDeleteAudioTrack() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (track: AudioTrack) => {
-      try {
-        await supabase.storage.from("audio").remove([track.storage_path]);
-      } catch {
-        // best-effort cleanup only — the row delete below is what matters
+      if (isYoutubeTrack(track)) {
+        const { error } = await supabase.from("audio_tracks").update({ hidden: true }).eq("id", track.id);
+        if (error) throw error;
+        return track.id;
+      }
+
+      if (track.storage_path) {
+        try {
+          await supabase.storage.from("audio").remove([track.storage_path]);
+        } catch {
+          // best-effort cleanup only — the row delete below is what matters
+        }
       }
       const { error } = await supabase.from("audio_tracks").delete().eq("id", track.id);
       if (error) throw error;

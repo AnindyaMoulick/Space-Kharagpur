@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import { Dimensions, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { router } from "expo-router";
 import { useDarshanArchive, todayDateString, type Darshan, type DarshanSlot } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
@@ -8,10 +17,19 @@ import { DarshanThumb } from "../../../components/darshan/DarshanImage";
 
 const COLUMNS = 3;
 const GAP = spacing.sm;
+/**
+ * Each tile is 30% of the window width — three per row with the leftover 10%
+ * spent on the outer padding and the two gaps. Measured off the live window
+ * (not a module-level Dimensions snapshot) so rotation and split-screen
+ * resize the grid instead of leaving one full-width column behind.
+ */
+const TILE_FRACTION = 0.3;
 
 type DateMode = "all" | "month" | "date";
 
 export default function DarshanArchiveScreen() {
+  const { width } = useWindowDimensions();
+  const tileSize = Math.floor(width * TILE_FRACTION);
   const [mode, setMode] = useState<DateMode>("all");
   const [month, setMonth] = useState(todayDateString().slice(0, 7)); // "YYYY-MM"
   const [dateInput, setDateInput] = useState(todayDateString());
@@ -106,16 +124,18 @@ export default function DarshanArchiveScreen() {
           numColumns={COLUMNS}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.grid}
-          columnWrapperStyle={{ gap: GAP }}
+          columnWrapperStyle={styles.row}
           ItemSeparatorComponent={() => <View style={{ height: GAP }} />}
           onEndReachedThreshold={0.5}
           onEndReached={() => {
             if (hasNextPage && !isFetchingNextPage) fetchNextPage();
           }}
           renderItem={({ item }) => (
-            <Pressable style={styles.tile} onPress={() => openViewer(item)}>
-              <DarshanThumb darshan={item} style={styles.tileImage} />
-              <Text style={styles.tileDate}>{item.darshan_date}</Text>
+            <Pressable style={{ width: tileSize }} onPress={() => openViewer(item)}>
+              <DarshanThumb darshan={item} style={[styles.tileImage, { width: tileSize, height: tileSize }]} />
+              <Text style={styles.tileDate} numberOfLines={1}>
+                {item.darshan_date}
+              </Text>
             </Pressable>
           )}
         />
@@ -131,8 +151,6 @@ function FilterChip({ label, active, onPress }: { label: string; active: boolean
     </Pressable>
   );
 }
-
-const TILE_SIZE = (Dimensions.get("window").width - spacing.lg * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
 
 const styles = StyleSheet.create({
   container: {
@@ -209,14 +227,15 @@ const styles = StyleSheet.create({
     color: colors.neutral[0],
   },
   grid: {
-    padding: spacing.lg,
+    padding: spacing.md,
+    paddingBottom: spacing.huge,
   },
-  tile: {
-    width: TILE_SIZE,
+  // space-between rather than a fixed gap: the tiles are a fraction of the
+  // window, so the leftover width belongs between them.
+  row: {
+    justifyContent: "space-between",
   },
   tileImage: {
-    width: TILE_SIZE,
-    height: TILE_SIZE,
     borderRadius: radii.sm,
     backgroundColor: colors.neutral[200],
   },

@@ -1,5 +1,13 @@
-import { useMemo, useRef, useState } from "react";
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View, type ViewToken } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type ViewToken,
+} from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -17,8 +25,6 @@ import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { formatSlotLabel, sortBySlot } from "../../../constants/darshan";
 import { ZoomableImage } from "../../../components/darshan/ZoomableImage";
 import { DarshanActionBar } from "../../../components/darshan/DarshanActionBar";
-
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 type ViewerContext = "today" | "archive" | "favorites" | undefined;
 
@@ -40,6 +46,7 @@ export default function DarshanViewerScreen() {
     slot?: DarshanSlot;
   }>();
   const { devotee } = useProfile();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
   const { data: single } = useDarshanById(params.id);
   const todayQuery = useTodayDarshans();
@@ -57,28 +64,54 @@ export default function DarshanViewerScreen() {
     return single ? [single] : [];
   }, [params.context, todayQuery.data, archiveQuery.data, favoritesQuery.data, single]);
 
-  const initialIndex = Math.max(
-    0,
-    list.findIndex((d) => d.id === params.id),
-  );
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  // Where the tapped darshan sits in `list`. -1 until the query behind that
+  // context resolves — on a cold start (deep link, or the archive list still
+  // in flight) the first renders have an empty list, so this can't be
+  // captured once into state or every viewer would open on the wrong photo.
+  const targetIndex = list.findIndex((d) => d.id === params.id);
+  const [scrolledIndex, setScrolledIndex] = useState<number | null>(null);
   const [controlsVisible, setControlsVisible] = useState(true);
+  // Measured rather than assumed: the window height includes anything the
+  // navigator puts around this screen, and a page taller than the viewport
+  // pushes the image off-centre.
+  const [pageHeight, setPageHeight] = useState(0);
   const listRef = useRef<FlatList<Darshan>>(null);
+
+  // initialScrollIndex only applies at mount, and at mount the list is often
+  // still empty — so jump once the target actually appears.
+  const hasScrolledToTarget = useRef(false);
+  useEffect(() => {
+    if (hasScrolledToTarget.current || targetIndex < 0) return;
+    hasScrolledToTarget.current = true;
+    setScrolledIndex(targetIndex);
+    if (targetIndex > 0) {
+      // Next frame: the FlatList has to have laid the row out before it can
+      // be scrolled to.
+      requestAnimationFrame(() => listRef.current?.scrollToIndex({ index: targetIndex, animated: false }));
+    }
+  }, [targetIndex]);
 
   const { data: favoriteIds } = useFavoriteIds(devotee?.id);
   const toggleFavorite = useToggleFavorite(devotee?.id);
 
+  // FlatList refuses a changing onViewableItemsChanged, so the handler is
+  // captured once — which means it can only read live values through a ref,
+  // not from the closure it was created in.
+  const paging = useRef({ list, archiveQuery, context: params.context });
+  paging.current = { list, archiveQuery, context: params.context };
+
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     const first = viewableItems[0];
     if (first?.index !== null && first?.index !== undefined) {
-      setCurrentIndex(first.index);
-      if (params.context === "archive" && first.index >= list.length - 3) {
-        if (archiveQuery.hasNextPage && !archiveQuery.isFetchingNextPage) archiveQuery.fetchNextPage();
+      setScrolledIndex(first.index);
+      const { list: items, archiveQuery: query, context } = paging.current;
+      if (context === "archive" && first.index >= items.length - 3) {
+        if (query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage();
       }
     }
   }).current;
 
-  const current = list[currentIndex];
+  const current = list[scrolledIndex ?? Math.max(targetIndex, 0)];
 
   if (list.length === 0 || !current) {
     return (
@@ -91,7 +124,7 @@ export default function DarshanViewerScreen() {
   const isFavorited = favoriteIds?.has(current.id) ?? false;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}>
       <FlatList
         ref={listRef}
         data={list}
@@ -99,12 +132,21 @@ export default function DarshanViewerScreen() {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         keyExtractor={(item) => item.id}
-        initialScrollIndex={initialIndex}
-        getItemLayout={(_, index) => ({ length: SCREEN_WIDTH, offset: SCREEN_WIDTH * index, index })}
+        initialScrollIndex={Math.max(targetIndex, 0)}
+        getItemLayout={(_, index) => ({ length: screenWidth, offset: screenWidth * index, index })}
+        // The list can be shorter than initialScrollIndex for a beat while a
+        // later archive page is still loading; without this the scroll throws
+        // and the viewer comes up blank.
+        onScrollToIndexFailed={({ index }) => {
+          requestAnimationFrame(() => listRef.current?.scrollToIndex({ index, animated: false }));
+        }}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
         renderItem={({ item }) => (
-          <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
+          // Explicit height, not flex: 1 — a horizontal FlatList lays its rows
+          // out along the x axis only, so a flex child collapses to zero
+          // height and the absolutely-filled image inside renders nothing.
+          <View style={{ width: screenWidth, height: pageHeight || screenHeight }}>
             <ZoomableImage
               darshan={item}
               onDismiss={() => router.back()}

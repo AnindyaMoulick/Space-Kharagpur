@@ -1,5 +1,5 @@
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { getDarshanImageUrl, type Darshan } from "@space-kharagpur/api";
+import { getDarshanImageSource, type Darshan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { useDarshanActions } from "../../hooks/useDarshanActions";
 import { ToastBanner } from "../ToastBanner";
@@ -8,7 +8,10 @@ import { ToastBanner } from "../ToastBanner";
 function downloadImageWeb(darshan: Darshan) {
   if (typeof document === "undefined") return;
   const link = document.createElement("a");
-  link.href = getDarshanImageUrl(darshan.image_path);
+  // Drive-backed rows resolve to the darshan-image function URL, which
+  // carries the session token in its query string — the only way a plain
+  // <a download> can authenticate.
+  link.href = getDarshanImageSource(darshan).uri;
   link.download = `darshan-${darshan.darshan_date}-${darshan.slot}.jpg`;
   document.body.appendChild(link);
   link.click();

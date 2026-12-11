@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Link, Stack, useLocalSearchParams } from "expo-router";
+import { Link, Stack, router, useLocalSearchParams } from "expo-router";
 import {
+  isYoutubeTrack,
   useAudioFolder,
   useAudioTracks,
   useDeleteAudioTrack,
@@ -26,10 +27,22 @@ export default function AudioFolderScreen() {
     [tracks, folderId],
   );
 
+  // A synced track streams from YouTube and has no file to hand expo-audio,
+  // so it opens the YouTube player screen instead of playing in place.
+  const openTrack = (track: AudioTrack) => {
+    if (isYoutubeTrack(track)) {
+      router.push({ pathname: "/classes/audio/play/[trackId]", params: { trackId: track.id } });
+      return;
+    }
+    select(track);
+  };
+
   const handleDeleteTrack = async (track: AudioTrack) => {
     const confirmed = await confirmDestructive(
       "Delete this audio?",
-      `"${track.title}" will be removed for everyone. This can't be undone.`,
+      isYoutubeTrack(track)
+        ? `"${track.title}" will be removed from the app for everyone, and won't come back on the next YouTube sync. The video stays on the channel.`
+        : `"${track.title}" will be removed for everyone. This can't be undone.`,
     );
     if (!confirmed) return;
     deleteTrack.mutate(track, {
@@ -73,7 +86,7 @@ export default function AudioFolderScreen() {
               <View key={track.id} style={styles.row}>
                 <Pressable
                   style={({ pressed }) => [styles.rowMain, pressed && styles.rowPressed]}
-                  onPress={() => select(track)}
+                  onPress={() => openTrack(track)}
                 >
                   <Text style={styles.playIcon}>{isActive && status.playing ? "⏸" : "▶"}</Text>
                   <Text style={[styles.rowTitle, isActive && styles.rowTitleActive]}>{track.title}</Text>

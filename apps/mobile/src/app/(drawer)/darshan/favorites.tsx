@@ -75,6 +75,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     backgroundColor: colors.neutral[50],
     flexGrow: 1,
+    paddingBottom: spacing.huge,
   },
   tile: {
     width: TILE_SIZE,

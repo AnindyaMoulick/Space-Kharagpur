@@ -6,7 +6,7 @@ import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
-import { getDarshanImageUrl, type Darshan } from "@space-kharagpur/api";
+import { getDarshanImageSource, type Darshan } from "@space-kharagpur/api";
 import { setWallpaper } from "expo-wallpaper";
 import { APP_SHARE_LINK } from "../constants/darshan";
 import { useToast } from "./useToast";
@@ -16,7 +16,10 @@ async function getLocalUri(darshan: Darshan): Promise<string> {
   const localPath = `${FileSystem.cacheDirectory}darshan-${darshan.id}.jpg`;
   const info = await FileSystem.getInfoAsync(localPath);
   if (info.exists) return localPath;
-  const { uri } = await FileSystem.downloadAsync(getDarshanImageUrl(darshan.image_path), localPath);
+  // Drive-backed darshans come through the darshan-image edge function,
+  // which needs the session header — downloadAsync forwards it.
+  const source = getDarshanImageSource(darshan);
+  const { uri } = await FileSystem.downloadAsync(source.uri, localPath, { headers: source.headers });
   return uri;
 }
 
@@ -57,7 +60,7 @@ export function useDarshanActions() {
         if (typeof navigator !== "undefined" && "share" in navigator) {
           await navigator.share(shareData);
         } else if (typeof window !== "undefined") {
-          window.open(getDarshanImageUrl(darshan.image_path), "_blank");
+          window.open(getDarshanImageSource(darshan).uri, "_blank");
         }
         return;
       }

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "../client";
+import { functionUrl, getAccessTokenSync, supabase } from "../client";
 import type { Darshan, DarshanSlot } from "../types";
 
 const ARCHIVE_PAGE_SIZE = 30;
@@ -107,12 +107,16 @@ export function useDarshanById(id: string | undefined) {
 }
 
 /**
- * The full-size playable URL for a darshan image — the bucket is public,
+ * The full-size URL for a bucket-stored darshan image — the bucket is public,
  * so this is a plain URL. `transform` uses Supabase's on-the-fly image
  * resizing (Pro-plan feature; see the deploy notes) — pass it for grid/
  * thumbnail contexts to avoid shipping full-resolution images into a
  * scrolling list. Omit it (or don't have the plan) and it just returns the
  * original.
+ *
+ * Only applies to rows uploaded before the Google Drive switch. Use
+ * getDarshanImageSource() at call sites — it routes each row to the backend
+ * that actually holds it.
  */
 export function getDarshanImageUrl(
   imagePath: string,
@@ -124,78 +128,158 @@ export function getDarshanImageUrl(
   return data.publicUrl;
 }
 
+/** Enough of a Darshan to locate its bytes, whichever backend holds them. */
+export type DarshanImageRef = Pick<
+  Darshan,
+  "id" | "image_path" | "thumb_path" | "drive_file_id" | "drive_thumb_file_id"
+>;
+
 /**
- * The best URL to show in a grid/list: the admin-generated `thumb_path` if
- * one exists (uploaded pre-shrunk, no transform needed), falling back to a
- * transformed request against the full image.
+ * What to feed an <Image>: a URL, plus headers when the request needs a
+ * session.
+ *
+ * Two backends sit behind this:
+ *
+ *   * `image_path` set — the public "darshan-images" bucket, a plain URL,
+ *     no headers. Every row uploaded before the Drive switch.
+ *   * `drive_file_id` set — the private Drive folder, reached through the
+ *     `darshan-image` edge function. The function verifies the caller's
+ *     Supabase session before it fetches anything from Google, so the request
+ *     has to carry the access token.
+ *
+ * The token goes in a header where one can be sent (expo-image on iOS and
+ * Android) *and* in the query string, because on web the same component
+ * renders a plain <img>, which has no way to set headers. Both are the same
+ * token and the function checks them identically.
  */
-export function getDarshanThumbUrl(darshan: Pick<Darshan, "image_path" | "thumb_path">): string {
-  if (darshan.thumb_path) {
-    return supabase.storage.from("darshan-images").getPublicUrl(darshan.thumb_path).data.publicUrl;
+export function getDarshanImageSource(
+  darshan: DarshanImageRef,
+  options: { variant?: "full" | "thumb" } = {},
+): { uri: string; headers?: Record<string, string> } {
+  const variant = options.variant ?? "full";
+
+  if (darshan.drive_file_id) {
+    const token = getAccessTokenSync();
+    const params = new URLSearchParams({ id: darshan.id });
+    if (variant === "thumb") params.set("variant", "thumb");
+    if (token) params.set("token", token);
+    return {
+      uri: `${functionUrl("darshan-image")}?${params.toString()}`,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    };
   }
-  return getDarshanImageUrl(darshan.image_path, { width: 400, height: 400 });
+
+  if (variant === "thumb") {
+    if (darshan.thumb_path) {
+      return { uri: supabase.storage.from("darshan-images").getPublicUrl(darshan.thumb_path).data.publicUrl };
+    }
+    return { uri: darshan.image_path ? getDarshanImageUrl(darshan.image_path, { width: 400, height: 400 }) : "" };
+  }
+
+  return { uri: darshan.image_path ? getDarshanImageUrl(darshan.image_path) : "" };
 }
 
 /**
- * Any signed-in devotee can add a darshan (darshans_insert RLS just checks
- * auth.uid() is not null and created_by = auth.uid(), not is_admin()) — an
- * admin still has to publish it before anyone else sees it (see
- * useUpdateDarshan). Upload path is "{devoteeId}/{date}/{slot}-{stamp}.jpg"
- * so the storage bucket's owner-scoped policies (darshan_images_owner_*)
- * can check the leading folder segment against auth.uid(), same trick the
- * "avatars" bucket uses.
+ * The best URL to show in a grid/list.
+ *
+ * Kept as a URL-only helper for the call sites that genuinely need a bare
+ * string; anything rendering an <Image> should use getDarshanImageSource()
+ * instead, which also returns the auth header native platforms can send.
+ */
+export function getDarshanThumbUrl(darshan: DarshanImageRef): string {
+  return getDarshanImageSource(darshan, { variant: "thumb" }).uri;
+}
+
+export interface CreateDarshanInput {
+  darshanDate: string;
+  slot: DarshanSlot;
+  title: string | null;
+  caption: string | null;
+  image: Blob;
+  imageContentType: string;
+  thumb?: Blob;
+  thumbContentType?: string;
+  width?: number;
+  height?: number;
+  /** 0 → 1 as the bytes leave the device. Fires only while uploading, not while Drive is writing. */
+  onProgress?: (fraction: number) => void;
+}
+
+/**
+ * POSTs the image to the `darshan-drive-upload` edge function.
+ *
+ * XMLHttpRequest rather than fetch: fetch gives no upload progress, and a
+ * darshan photo on a slow temple connection is exactly the case where a
+ * progress bar is the difference between "working" and "frozen". XHR is
+ * available on all three platforms (react-native implements it natively).
+ */
+function postDarshanUpload(input: CreateDarshanInput, token: string): Promise<Darshan> {
+  const form = new FormData();
+  // The Blob is given a filename so the server sees a File, not a bare blob —
+  // Deno's formData() only exposes the size/type of a part that has one.
+  form.append("image", input.image as Blob, "darshan.jpg");
+  if (input.thumb) form.append("thumb", input.thumb as Blob, "darshan-thumb.jpg");
+  form.append("darshan_date", input.darshanDate);
+  form.append("slot", input.slot);
+  if (input.title) form.append("title", input.title);
+  if (input.caption) form.append("caption", input.caption);
+  if (input.width) form.append("width", String(input.width));
+  if (input.height) form.append("height", String(input.height));
+
+  return new Promise<Darshan>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", functionUrl("darshan-drive-upload"));
+    request.setRequestHeader("Authorization", `Bearer ${token}`);
+    // Content-Type is deliberately not set: the runtime has to add its own
+    // multipart boundary, and setting it by hand strips that.
+    request.timeout = 120_000;
+
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) input.onProgress?.(event.loaded / event.total);
+    };
+
+    request.onload = () => {
+      let body: { darshan?: Darshan; error?: string } = {};
+      try {
+        body = JSON.parse(request.responseText);
+      } catch {
+        reject(new Error("The server sent back something unreadable."));
+        return;
+      }
+      if (request.status >= 200 && request.status < 300 && body.darshan) {
+        resolve(body.darshan);
+      } else {
+        reject(new Error(body.error ?? `Upload failed (${request.status}).`));
+      }
+    };
+
+    request.onerror = () => reject(new Error("Network error — check your connection and try again."));
+    request.ontimeout = () => reject(new Error("Upload timed out — try again on a better connection."));
+    request.onabort = () => reject(new Error("Upload cancelled."));
+
+    request.send(form);
+  });
+}
+
+/**
+ * Adds a darshan photo. Any signed-in devotee may (same rule as before — the
+ * edge function checks the session, and an admin still has to publish it
+ * before anyone else sees it), but the bytes now go to the temple's Google
+ * Drive rather than the Supabase bucket.
+ *
+ * Everything about Google lives server-side: this sends the image and the
+ * caller's own session token to the edge function, which authenticates to
+ * Drive with credentials the app never holds. The function creates the
+ * darshans row itself, and deletes whatever it uploaded if that insert fails
+ * — so a failed upload leaves neither a stray file nor a half-written row.
  */
 export function useCreateDarshan() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      devoteeId: string;
-      darshanDate: string;
-      slot: DarshanSlot;
-      title: string | null;
-      caption: string | null;
-      image: Blob;
-      imageContentType: string;
-      thumb?: Blob;
-      thumbContentType?: string;
-      width?: number;
-      height?: number;
-    }) => {
-      const stamp = Date.now();
-      const pathPrefix = `${input.devoteeId}/${input.darshanDate}`;
-      const imagePath = `${pathPrefix}/${input.slot}-${stamp}.jpg`;
-      const { error: imageUploadError } = await supabase.storage
-        .from("darshan-images")
-        .upload(imagePath, input.image, { contentType: input.imageContentType });
-      if (imageUploadError) throw imageUploadError;
-
-      let thumbPath: string | null = null;
-      if (input.thumb) {
-        thumbPath = `${pathPrefix}/${input.slot}-${stamp}-thumb.jpg`;
-        const { error: thumbUploadError } = await supabase.storage
-          .from("darshan-images")
-          .upload(thumbPath, input.thumb, { contentType: input.thumbContentType ?? "image/jpeg" });
-        if (thumbUploadError) throw thumbUploadError;
-      }
-
-      const { data, error } = await supabase
-        .from("darshans")
-        .insert({
-          darshan_date: input.darshanDate,
-          slot: input.slot,
-          title: input.title,
-          caption: input.caption,
-          image_path: imagePath,
-          thumb_path: thumbPath,
-          width: input.width ?? null,
-          height: input.height ?? null,
-          created_by: input.devoteeId,
-          is_published: false,
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
+    mutationFn: async (input: CreateDarshanInput) => {
+      const token = getAccessTokenSync() ?? (await supabase.auth.getSession()).data.session?.access_token;
+      if (!token) throw new Error("You've been signed out — sign in again to upload.");
+      return postDarshanUpload(input, token);
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: darshanKeys.today(data.darshan_date) });
@@ -230,16 +314,35 @@ export function useUpdateDarshan() {
 }
 
 /**
- * Admin can delete any darshan; a devotee can only delete their own,
- * and only while unpublished (darshans_delete RLS — same "still yours to
- * take back" boundary as useUpdateDarshan). Removes the storage objects
- * first on a best-effort basis — same reasoning as useDeleteAudioTrack: a
- * storage hiccup shouldn't block the row delete that was actually asked for.
+ * Admin can delete any darshan; a devotee can only delete their own, and only
+ * while unpublished (same "still yours to take back" boundary as
+ * useUpdateDarshan). Both backends are handled:
+ *
+ *   * Drive-stored rows go through the `darshan-drive-delete` edge function,
+ *     which removes the row and then the Drive files — the app has no Google
+ *     credentials, so it cannot delete the file itself.
+ *   * Bucket-stored rows (pre-Drive) keep the old path: best-effort object
+ *     removal, then the row delete that was actually asked for.
  */
 export function useDeleteDarshan() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (darshan: Darshan) => {
+      if (darshan.drive_file_id) {
+        const token = getAccessTokenSync() ?? (await supabase.auth.getSession()).data.session?.access_token;
+        if (!token) throw new Error("You've been signed out — sign in again.");
+        const response = await fetch(functionUrl("darshan-drive-delete"), {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ darshan_id: darshan.id }),
+        });
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error ?? `Couldn't delete (${response.status}).`);
+        }
+        return darshan.id;
+      }
+
       const paths = [darshan.image_path, darshan.thumb_path].filter((p): p is string => Boolean(p));
       try {
         await supabase.storage.from("darshan-images").remove(paths);

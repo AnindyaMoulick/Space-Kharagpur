@@ -1,8 +1,16 @@
 import type { StyleProp, ImageStyle } from "react-native";
 import { Image } from "expo-image";
-import { getDarshanImageUrl, getDarshanThumbUrl, type Darshan } from "@space-kharagpur/api";
+import { getDarshanImageSource, type Darshan } from "@space-kharagpur/api";
 
-type DarshanImageInfo = Pick<Darshan, "image_path" | "thumb_path" | "title" | "caption">;
+/**
+ * Both fields that locate the bytes plus the two that describe them. The
+ * image fields are whatever getDarshanImageSource needs — a bucket path on
+ * older rows, a Drive file id on newer ones; neither component cares which.
+ */
+type DarshanImageInfo = Pick<
+  Darshan,
+  "id" | "image_path" | "thumb_path" | "drive_file_id" | "drive_thumb_file_id" | "title" | "caption"
+>;
 
 function altText(darshan: DarshanImageInfo): string {
   return darshan.caption || darshan.title || "Deity Darshan photograph";
@@ -10,7 +18,7 @@ function altText(darshan: DarshanImageInfo): string {
 
 /**
  * Full-resolution image for the hero and full-screen viewer — the thumb
- * (or a downscaled transform, see getDarshanThumbUrl) shows instantly as a
+ * (or a downscaled transform, see getDarshanImageSource) shows instantly as a
  * placeholder while the full image loads in behind it, memory+disk cached
  * so re-opening the same darshan is instant.
  */
@@ -25,8 +33,11 @@ export function DarshanImage({
 }) {
   return (
     <Image
-      source={{ uri: getDarshanImageUrl(darshan.image_path) }}
-      placeholder={{ uri: getDarshanThumbUrl(darshan) }}
+      // Drive-backed images carry an Authorization header here; expo-image
+      // passes it through on iOS/Android. On web it renders an <img>, which
+      // ignores headers — the same token is in the URL for that case.
+      source={getDarshanImageSource(darshan)}
+      placeholder={getDarshanImageSource(darshan, { variant: "thumb" })}
       placeholderContentFit="cover"
       cachePolicy="memory-disk"
       contentFit={contentFit}
@@ -48,7 +59,7 @@ export function DarshanThumb({
 }) {
   return (
     <Image
-      source={{ uri: getDarshanThumbUrl(darshan) }}
+      source={getDarshanImageSource(darshan, { variant: "thumb" })}
       cachePolicy="memory-disk"
       contentFit="cover"
       transition={150}

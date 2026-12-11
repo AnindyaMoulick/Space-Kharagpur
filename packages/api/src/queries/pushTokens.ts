@@ -54,3 +54,24 @@ export function useSetDarshanNotificationsEnabled() {
     },
   });
 }
+
+/**
+ * The same, for devotees.class_notifications_enabled — what decides whether
+ * sync-youtube's "new class" push includes this devotee. Separate from the
+ * darshan toggle on purpose: someone may well want one and not the other.
+ */
+export function useSetClassNotificationsEnabled() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { devoteeId: string; enabled: boolean }) => {
+      const { error } = await supabase
+        .from("devotees")
+        .update({ class_notifications_enabled: input.enabled })
+        .eq("id", input.devoteeId);
+      if (error) throw error;
+    },
+    onSuccess: (_data, input) => {
+      queryClient.invalidateQueries({ queryKey: ["devotees", input.devoteeId] });
+    },
+  });
+}
