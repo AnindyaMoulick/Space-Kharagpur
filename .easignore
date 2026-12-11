@@ -1,0 +1,27 @@
+node_modules/
+.turbo/
+dist/
+.expo/
+.expo-shared/
+web-build/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+# Google credentials never belong in the repo — the Drive integration keeps
+# its refresh token and client secret in Supabase function secrets (see
+# docs/google-drive-setup.md). These patterns are a backstop against a
+# downloaded key file being committed by accident.
+*.pem
+*-service-account.json
+client_secret*.json
+google-credentials*.json
+.DS_Store
+npm-debug.log*
+pnpm-debug.log*
+
+# Not part of the app: local agent tooling. Its folders are symlinks on
+# Windows, which EAS cannot copy into the build archive.
+.claude/
+.agents/
+skills-lock.json
