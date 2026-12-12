@@ -1,86 +1,83 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { fontFamily } from "@space-kharagpur/ui";
 
-/** Must match app.json → expo-splash-screen → imageWidth. */
-const NATIVE_SPLASH_ICON_DP = 190;
-/** Must match app.json → expo-splash-screen → backgroundColor. */
-const SPLASH_BACKGROUND = "#FF8F1F";
+/**
+ * Must match app.json → expo-splash-screen → backgroundColor: the average
+ * colour of icon.png, so the native splash (a plain colour, see below)
+ * blends into stage 1 instead of flashing a different orange.
+ */
+const SPLASH_BACKGROUND = "#CE7B42";
+/** Stage 2's plain background, the app's saffron. */
+const WELCOME_BACKGROUND = "#FF8F1F";
 
-const GROW_MS = 700;
-/** The welcome message appears this long after the screen opens. */
-const MESSAGE_DELAY_MS = 1500;
-/** How long the message stays before everything fades to the app. */
-const MESSAGE_VISIBLE_MS = 2000;
-const FADE_OUT_MS = 500;
+/** Stage 1: the full-screen logo, from launch to 1.5 s. */
+const LOGO_MS = 1500;
+/** Stage 2: the welcome text alone, 1.5 s to 4.0 s. */
+const WELCOME_MS = 2500;
+const CROSSFADE_MS = 300;
+const FADE_OUT_MS = 400;
 
 /**
- * Launch screen, shown once per cold start right after the native splash.
+ * Launch sequence, shown once per cold start right after the native splash:
  *
- * The native splash shows the temple icon as a 190dp circle (Android 12+
- * can't show a bigger one). This screen starts from exactly that circle and
- * grows it into the full rounded-square icon at 80% of the screen width,
- * then "WELCOME TO SPACE Kharagpur" fades in after 1.5 s, and the whole
- * screen fades away to reveal the app, which has been loading underneath.
+ *   1. 0–1.5 s   the temple artwork full-bleed, edge to edge, status bar
+ *                hidden, no text
+ *   2. 1.5–4.0 s "WELCOME TO SPACE Kharagpur" alone on plain saffron
+ *   3. 4.0 s     fades away to the home page, which has been loading
+ *                underneath the whole time
+ *
+ * The native splash can't show a full-screen picture on Android 12+ (only a
+ * small centred icon), so it is configured with a transparent icon on the
+ * artwork's average colour: the person sees that colour for a moment, then
+ * the artwork, with no small circle in between.
  */
 export function WelcomeOverlay() {
-  const [visible, setVisible] = useState(true);
-  const { width, height } = useWindowDimensions();
-  const size = Math.min(width * 0.8, height * 0.5);
-  const grow = useSharedValue(0);
+  const [stage, setStage] = useState<"logo" | "welcome" | "done">("logo");
 
   useEffect(() => {
-    grow.value = withTiming(1, { duration: GROW_MS, easing: Easing.out(Easing.cubic) });
-    const timer = setTimeout(() => setVisible(false), MESSAGE_DELAY_MS + MESSAGE_VISIBLE_MS);
-    return () => clearTimeout(timer);
-  }, [grow]);
-
-  const iconStyle = useAnimatedStyle(() => {
-    const side = interpolate(grow.value, [0, 1], [NATIVE_SPLASH_ICON_DP, size]);
-    return {
-      width: side,
-      height: side,
-      borderRadius: interpolate(grow.value, [0, 1], [NATIVE_SPLASH_ICON_DP / 2, size * 0.2]),
+    const toWelcome = setTimeout(() => setStage("welcome"), LOGO_MS);
+    const toHome = setTimeout(() => setStage("done"), LOGO_MS + WELCOME_MS);
+    return () => {
+      clearTimeout(toWelcome);
+      clearTimeout(toHome);
     };
-  });
+  }, []);
 
-  if (!visible) {
+  if (stage === "done") {
     return null;
   }
 
   return (
     <Animated.View
       exiting={FadeOut.duration(FADE_OUT_MS)}
-      style={styles.overlay}
+      style={[styles.overlay, { backgroundColor: stage === "logo" ? SPLASH_BACKGROUND : WELCOME_BACKGROUND }]}
       accessibilityRole="header"
       accessibilityLabel="Welcome to SPACE Kharagpur"
     >
-      <Animated.View style={[styles.icon, iconStyle]}>
-        <Image
-          source={require("../../assets/images/icon.png")}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-        />
-      </Animated.View>
-      {/* Absolutely positioned under the icon, so the icon stays dead centre. */}
-      <Animated.View
-        entering={FadeIn.delay(MESSAGE_DELAY_MS).duration(600)}
-        style={[styles.message, { top: height / 2 + size / 2 + 28 }]}
-      >
-        <Text style={styles.welcome}>WELCOME TO</Text>
-        <Text style={styles.title}>SPACE Kharagpur</Text>
-        <View style={styles.rule} />
-      </Animated.View>
+      {/* Mounted last, so it wins over the app's own status bar while shown. */}
+      <StatusBar hidden={stage === "logo"} style="light" />
+
+      {stage === "logo" ? (
+        <Animated.View exiting={FadeOut.duration(CROSSFADE_MS)} style={StyleSheet.absoluteFill}>
+          <Image
+            source={require("../../assets/images/icon.png")}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            contentPosition="center"
+            transition={0}
+          />
+        </Animated.View>
+      ) : (
+        <Animated.View entering={FadeIn.delay(CROSSFADE_MS).duration(500)} style={styles.message}>
+          <Text style={styles.welcome}>WELCOME TO</Text>
+          <Text style={styles.title}>SPACE Kharagpur</Text>
+          <View style={styles.rule} />
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
@@ -90,17 +87,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 1000,
     elevation: 1000,
-    backgroundColor: SPLASH_BACKGROUND,
     alignItems: "center",
     justifyContent: "center",
   },
-  icon: {
-    overflow: "hidden",
-  },
   message: {
-    position: "absolute",
-    left: 0,
-    right: 0,
     alignItems: "center",
     paddingHorizontal: 24,
   },

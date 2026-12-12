@@ -76,7 +76,7 @@ export default function RootLayout() {
       </PersistQueryClientProvider>
       <UpdateBanner />
       {/* App launch screen only. The web build mostly serves public form
-          links (/f/…), where a 3.5 s splash would just be in the way. */}
+          links (/f/…), where a 4 s launch sequence would just be in the way. */}
       {Platform.OS !== "web" && <WelcomeOverlay />}
     </GestureHandlerRootView>
   );
