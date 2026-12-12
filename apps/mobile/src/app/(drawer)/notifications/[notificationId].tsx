@@ -16,6 +16,7 @@ import {
   useNotification,
   useNotificationComments,
   useProfile,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { CommentRow } from "../../../components/CommentRow";
@@ -23,7 +24,8 @@ import { buildCommentThread } from "../../../components/commentThread";
 
 export default function NotificationDetailScreen() {
   const { notificationId } = useLocalSearchParams<{ notificationId: string }>();
-  const { devotee, isAdmin } = useProfile();
+  const { devotee } = useProfile();
+  const canManage = useCan().can("manage_announcements");
   const { data: notification, isLoading } = useNotification(notificationId);
   const { data: comments } = useNotificationComments(notificationId);
   const addComment = useAddNotificationComment();
@@ -92,7 +94,7 @@ export default function NotificationDetailScreen() {
       <Stack.Screen
         options={{
           title: notification.type === "reminder" ? "Reminder" : "Announcement",
-          headerRight: isAdmin
+          headerRight: canManage
             ? () => (
                 <Link
                   href={{ pathname: "/notifications/compose", params: { notificationId: notification.id } }}

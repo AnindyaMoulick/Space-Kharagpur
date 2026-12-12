@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 import { KeyboardAwareScrollView } from "../../../../components/keyboard";
 import { router, useLocalSearchParams } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
-import { useAudioFolders, useCreateAudioTrack, useProfile } from "@space-kharagpur/api";
+import { useAudioFolders, useCreateAudioTrack, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
 const UNGROUPED = "__ungrouped__";
@@ -14,7 +14,7 @@ const UNGROUPED = "__ungrouped__";
  * the folder chip below, it's not a separate flow.
  */
 export default function CreateAudioTrackScreen() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const { folderId: presetFolderId } = useLocalSearchParams<{ folderId?: string }>();
   const { data: folders } = useAudioFolders();
   const createTrack = useCreateAudioTrack();
@@ -24,10 +24,10 @@ export default function CreateAudioTrackScreen() {
   const [file, setFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
   const [isPicking, setIsPicking] = useState(false);
 
-  if (!isAdmin) {
+  if (!canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={typography.body}>Only admins can add audio.</Text>
+        <Text style={typography.body}>You don’t have permission to add audio.</Text>
       </View>
     );
   }

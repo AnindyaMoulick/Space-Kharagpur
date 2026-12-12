@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from "react-native";
 import type { Href } from "expo-router";
+import type { PermissionKey } from "@space-kharagpur/api";
 import type { SocialGlyphName } from "../components/icons/SocialGlyphs";
 
 export interface QuickAction {
@@ -13,8 +14,11 @@ export interface QuickAction {
    * the glyph is what tells them apart (see QuickActionCircle).
    */
   color: string;
-  /** Only shown to admins (Approvals) — every other action is visible to everyone. */
-  adminOnly?: boolean;
+  /**
+   * Shown only to devotees holding at least one of these permissions
+   * (admins hold all). Left out = visible to everyone.
+   */
+  requires?: readonly PermissionKey[];
 }
 
 /** The single-row, horizontally-scrolling icon strip at the top of the home screen. */
@@ -23,6 +27,9 @@ export const QUICK_ACTIONS: QuickAction[] = [
   // Sits next to Seva: the two are the same subject seen differently — Seva
   // is the open-ended opportunity list, Daily Seva is today's shift schedule.
   { key: "daily-seva", label: "Daily Seva", href: "/daily-seva", icon: "🗓️", color: "D2761F" },
+  // Event entry and prasad check-in. Near the front so volunteers at the
+  // gate don't have to scroll the strip to find it.
+  { key: "check-in", label: "Check-in", href: "/check-in", icon: "📷", color: "C96B1D", requires: ["manage_attendance", "manage_prasadam"] },
   { key: "classes", label: "Classes", href: "/classes", icon: "📚", color: "C96B1D" },
   { key: "darshan", label: "Darshan", href: "/darshan", icon: "🪔", color: "B3922C" },
   { key: "notifications", label: "Notices", href: "/notifications", icon: "🔔", color: "D4AF37" },
@@ -30,8 +37,8 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: "devotees", label: "Devotees", href: "/devotees", icon: "👥", color: "8C7222" },
   { key: "contact-admin", label: "Contact", href: "/contact-admin", icon: "✉️", color: "877665" },
   { key: "profile", label: "Profile", href: "/profile", icon: "👤", color: "655749" },
-  { key: "approvals", label: "Approvals", href: "/approvals", icon: "✅", color: "4F2B0D", adminOnly: true },
-  { key: "events", label: "Events", href: "/events", icon: "📋", color: "4F2B0D", adminOnly: true },
+  { key: "approvals", label: "Approvals", href: "/approvals", icon: "✅", color: "4F2B0D", requires: ["manage_seva"] },
+  { key: "events", label: "Events", href: "/events", icon: "📋", color: "4F2B0D", requires: ["manage_events", "view_event_reports"] },
 ];
 
 export interface Inspiration {

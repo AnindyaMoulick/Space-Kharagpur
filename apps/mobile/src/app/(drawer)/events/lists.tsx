@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Alert, Text } from "react-native";
-import { useFormListSettings, useProfile, useSaveFormList, type FormListSettings } from "@space-kharagpur/api";
+import { useFormListSettings, useSaveFormList, type FormListSettings, useCan } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
 import { Button, Centered, Hint, Input, Label, formStyles } from "../../../components/forms/ui";
@@ -18,10 +18,10 @@ const LISTS: readonly { key: keyof FormListSettings; label: string; hint: string
  * always line up across events.
  */
 export default function FormListsScreen() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_events");
   const settings = useFormListSettings();
 
-  if (!isAdmin) return <Centered>Only admins can edit these lists.</Centered>;
+  if (!canManage) return <Centered>You don’t have permission to edit these lists.</Centered>;
   if (!settings.data) return <Centered>Loading…</Centered>;
   return <ListsEditor initial={settings.data} />;
 }

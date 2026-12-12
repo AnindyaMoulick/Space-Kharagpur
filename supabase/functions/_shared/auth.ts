@@ -12,6 +12,8 @@ export interface Devotee {
   id: string;
   name: string;
   is_admin: boolean;
+  /** Admin, or holds the manage_darshan permission (devotee_permissions). */
+  can_manage_darshan: boolean;
 }
 
 /** Service-role client — bypasses RLS, so every query made with it must scope itself explicitly. */
@@ -35,7 +37,8 @@ export function accessTokenFrom(req: Request): string | null {
 
 /**
  * Verifies the caller's Supabase session and loads their devotee row.
- * Returns null when the token is missing, expired, or belongs to no devotee —
+ * Returns null when the token is missing, expired, belongs to no devotee, or
+ * belongs to a devotee an admin has removed (devotees.removed_at) —
  * callers turn that into a 401 rather than distinguishing the cases, which
  * would leak whether an account exists.
  */
@@ -48,11 +51,24 @@ export async function requireDevotee(req: Request, supabase: SupabaseClient): Pr
 
   const { data: devotee } = await supabase
     .from("devotees")
-    .select("id, name, is_admin")
+    .select("id, name, is_admin, removed_at")
     .eq("id", data.user.id)
     .single();
 
-  return devotee ?? null;
+  if (!devotee || devotee.removed_at) return null;
+
+  let canManageDarshan = devotee.is_admin;
+  if (!canManageDarshan) {
+    const { data: grant } = await supabase
+      .from("devotee_permissions")
+      .select("permission")
+      .eq("devotee_id", devotee.id)
+      .eq("permission", "manage_darshan")
+      .maybeSingle();
+    canManageDarshan = Boolean(grant);
+  }
+
+  return { id: devotee.id, name: devotee.name, is_admin: devotee.is_admin, can_manage_darshan: canManageDarshan };
 }
 
 const ALLOWED_ORIGIN = Deno.env.get("APP_ALLOWED_ORIGIN") ?? "*";

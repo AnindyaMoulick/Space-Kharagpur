@@ -5,7 +5,7 @@ import {
   useEventForms,
   useEventSummary,
   useFormRegistrationCounts,
-  useProfile,
+  useCan,
   type EventForm,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
@@ -15,13 +15,19 @@ import { formatDateTime } from "../../../utils/dateTime";
 
 export default function EventDetailScreen() {
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
-  const { isAdmin } = useProfile();
+  const { can, canAny } = useCan();
+  // Report viewers get the event and its numbers, read-only; forms are
+  // manage_events only (RLS refuses them the forms table anyway).
+  const canManage = can("manage_events");
+  const canCheckIn = canAny(["manage_attendance", "manage_prasadam"]);
   const event = useEvent(eventId);
-  const forms = useEventForms(eventId);
-  const counts = useFormRegistrationCounts(eventId);
+  const forms = useEventForms(canManage ? eventId : undefined);
+  const counts = useFormRegistrationCounts(canManage ? eventId : undefined);
   const summary = useEventSummary(eventId);
 
-  if (!isAdmin) return <Centered>Only admins can manage events.</Centered>;
+  if (!canAny(["manage_events", "view_event_reports"])) {
+    return <Centered>You don’t have permission to see this event.</Centered>;
+  }
   if (event.error) return <Centered>Couldn’t load this event: {event.error.message}</Centered>;
   if (!event.data) return <Centered>Loading…</Centered>;
 
@@ -30,8 +36,10 @@ export default function EventDetailScreen() {
   const refreshing = event.isRefetching || forms.isRefetching || summary.isRefetching;
   const refresh = () => {
     event.refetch();
-    forms.refetch();
-    counts.refetch();
+    if (canManage) {
+      forms.refetch();
+      counts.refetch();
+    }
     summary.refetch();
   };
 
@@ -59,7 +67,9 @@ export default function EventDetailScreen() {
         {e.status !== "published" ? (
           <Text style={styles.warn}>Forms only accept responses once the event is Published.</Text>
         ) : null}
-        <Button title="Edit event" variant="outline" onPress={() => router.push(`/events/edit?eventId=${e.id}`)} />
+        {canManage ? (
+          <Button title="Edit event" variant="outline" onPress={() => router.push(`/events/edit?eventId=${e.id}`)} />
+        ) : null}
       </Card>
 
       {summary.data ? (
@@ -71,19 +81,29 @@ export default function EventDetailScreen() {
             <Stat label="Prasad served" value={summary.data.prasad_served} />
             <Stat label="Duplicates blocked" value={summary.data.duplicates} />
           </View>
+          {canCheckIn ? (
+            <Button
+              title="Check in / serve prasad"
+              onPress={() => router.push({ pathname: "/check-in", params: { eventId: e.id } })}
+            />
+          ) : null}
         </Card>
       ) : null}
 
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Forms</Text>
-      </View>
-      {(forms.data ?? []).map((form) => (
-        <FormRow key={form.id} form={form} count={counts.data?.[form.id] ?? 0} />
-      ))}
-      {forms.data && forms.data.length === 0 ? (
-        <Text style={styles.meta}>No forms yet. Create one to start taking registrations.</Text>
+      {canManage ? (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Forms</Text>
+          </View>
+          {(forms.data ?? []).map((form) => (
+            <FormRow key={form.id} form={form} count={counts.data?.[form.id] ?? 0} />
+          ))}
+          {forms.data && forms.data.length === 0 ? (
+            <Text style={styles.meta}>No forms yet. Create one to start taking registrations.</Text>
+          ) : null}
+          <Button title="+ New form" onPress={() => router.push(`/events/form-edit?eventId=${e.id}`)} />
+        </>
       ) : null}
-      <Button title="+ New form" onPress={() => router.push(`/events/form-edit?eventId=${e.id}`)} />
     </ScrollView>
   );
 }

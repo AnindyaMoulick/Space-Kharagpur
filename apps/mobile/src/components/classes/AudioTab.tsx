@@ -7,9 +7,9 @@ import {
   useAudioTracks,
   useDeleteAudioFolder,
   useDeleteAudioTrack,
-  useProfile,
   type AudioFolder,
   type AudioTrack,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../utils/confirm";
@@ -27,7 +27,7 @@ import { NowPlayingBar } from "../NowPlayingBar";
  * all sit inside the one folder mirroring that playlist.
  */
 export function AudioTab() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const { data: folders, isLoading: foldersLoading, error: foldersError } = useAudioFolders();
   const { data: tracks, isLoading: tracksLoading, error: tracksError } = useAudioTracks();
   const deleteFolder = useDeleteAudioFolder();
@@ -99,7 +99,7 @@ export function AudioTab() {
 
   return (
     <View style={styles.container}>
-      {isAdmin ? (
+      {canManage ? (
         <View style={styles.adminRow}>
           <Link href="/classes/audio/create-folder" asChild>
             <Pressable style={styles.adminChip}>
@@ -145,7 +145,7 @@ export function AudioTab() {
                     re-create it on the next run, while its tracks stayed
                     behind as ungrouped strays. Individual synced tracks can
                     still be removed. */}
-                {isAdmin && folder.source !== "youtube" ? (
+                {canManage && folder.source !== "youtube" ? (
                   <Pressable
                     style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
                     onPress={() => handleDeleteFolder(folder)}
@@ -173,7 +173,7 @@ export function AudioTab() {
                 isActive={activeTrack?.id === track.id}
                 isPlaying={activeTrack?.id === track.id && status.playing}
                 onPress={() => openTrack(track)}
-                isAdmin={isAdmin}
+                canManage={canManage}
                 onDelete={() => handleDeleteTrack(track)}
                 isDeleting={deleteTrack.isPending && deleteTrack.variables?.id === track.id}
               />
@@ -192,7 +192,7 @@ function TrackRow({
   isActive,
   isPlaying,
   onPress,
-  isAdmin,
+  canManage,
   onDelete,
   isDeleting,
 }: {
@@ -200,7 +200,7 @@ function TrackRow({
   isActive: boolean;
   isPlaying: boolean;
   onPress: () => void;
-  isAdmin: boolean;
+  canManage: boolean;
   onDelete: () => void;
   isDeleting: boolean;
 }) {
@@ -216,7 +216,7 @@ function TrackRow({
           {isYoutubeTrack(track) ? <Text style={styles.rowSubtitle}>From YouTube</Text> : null}
         </View>
       </Pressable>
-      {isAdmin ? (
+      {canManage ? (
         <Pressable
           style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
           onPress={onDelete}

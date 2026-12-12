@@ -41,11 +41,11 @@ Deno.serve(async (req) => {
 
   if (!darshan) return jsonResponse({ error: "Not found" }, 404);
 
-  // The same boundary darshans_delete enforces in RLS: an admin removes
+  // The same boundary darshans_delete enforces in RLS: a darshan manager (admin or manage_darshan) removes
   // anything, a devotee only their own submission and only while it is still
   // unpublished. Restated because the service role bypasses RLS.
   const canDelete =
-    devotee.is_admin || (darshan.created_by === devotee.id && !darshan.is_published);
+    devotee.can_manage_darshan || (darshan.created_by === devotee.id && !darshan.is_published);
   if (!canDelete) {
     return jsonResponse({ error: "You can't delete this darshan." }, 403);
   }

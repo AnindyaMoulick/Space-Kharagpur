@@ -6,8 +6,8 @@ import {
   resolveChapters,
   useClass,
   useClassSections,
-  useProfile,
   youtubeWatchUrl,
+  useCan,
 } from "@space-kharagpur/api";
 import { radii, spacing, videoColors, videoTypography } from "@space-kharagpur/ui";
 import { VideoPlayer } from "../../../../components/classes/VideoPlayer";
@@ -32,7 +32,7 @@ export default function ClassDetailScreen() {
   const { classId } = useLocalSearchParams<{ classId: string }>();
   const { data: schoolClass, isLoading, error } = useClass(classId);
   const { data: sections } = useClassSections();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const { width: windowWidth } = useWindowDimensions();
 
   /**
@@ -145,7 +145,7 @@ export default function ClassDetailScreen() {
         {/* Editing from here is the shortest path for the case it exists
             for: an admin watching a synced video and realising which
             section it belongs in. */}
-        {isAdmin ? (
+        {canManage ? (
           <Pressable
             style={({ pressed }) => [styles.editButton, pressed && styles.editButtonPressed]}
             onPress={() => router.push({ pathname: "/classes/video/create", params: { classId: schoolClass.id } })}

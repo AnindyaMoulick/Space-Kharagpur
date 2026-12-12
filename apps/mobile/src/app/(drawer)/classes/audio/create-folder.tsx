@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { useCreateAudioFolder, useProfile } from "@space-kharagpur/api";
+import { useCreateAudioFolder, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
 export default function CreateAudioFolderScreen() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const createFolder = useCreateAudioFolder();
   const [name, setName] = useState("");
 
-  if (!isAdmin) {
+  if (!canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={typography.body}>Only admins can create a folder.</Text>
+        <Text style={typography.body}>You don’t have permission to create a folder.</Text>
       </View>
     );
   }

@@ -8,12 +8,12 @@ import {
   useDeleteForm,
   useEvent,
   useForm,
-  useProfile,
   useSaveForm,
   type EventForm,
   type FormQuestion,
   type FormStatus,
   type QuestionType,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
@@ -45,7 +45,7 @@ type Draft = {
 export default function FormEditScreen() {
   const params = useLocalSearchParams<{ eventId?: string; formId?: string }>();
   const isEditing = Boolean(params.formId);
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_events");
   const existing = useForm(params.formId);
   const eventId = params.eventId ?? existing.data?.event_id ?? undefined;
   const event = useEvent(eventId);
@@ -58,7 +58,7 @@ export default function FormEditScreen() {
     [allForms.data],
   );
 
-  if (!isAdmin) return <Centered>Only admins can build forms.</Centered>;
+  if (!canManage) return <Centered>You don’t have permission to build forms.</Centered>;
 
   if (isEditing) {
     const f = existing.data;

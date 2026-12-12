@@ -5,9 +5,9 @@ import {
   classCategoryLabel,
   useClassSections,
   useDeleteClass,
-  useProfile,
   useSectionClasses,
   type SchoolClass,
+  useCan,
 } from "@space-kharagpur/api";
 import { radii, spacing, videoColors, videoTypography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../../../utils/confirm";
@@ -32,7 +32,7 @@ import { useVideoProgressMap } from "../../../../../utils/videoProgress";
 export default function SectionVideosScreen() {
   const { sectionId: rawSectionId } = useLocalSearchParams<{ sectionId: string }>();
   const sectionId = rawSectionId === UNSORTED_SECTION_ID ? null : rawSectionId ?? null;
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const { data: sections } = useClassSections();
   const deleteClass = useDeleteClass();
 
@@ -150,7 +150,7 @@ export default function SectionVideosScreen() {
               router.push({ pathname: "/classes/video/[classId]", params: { classId: item.id } })
             }
             actions={
-              isAdmin ? (
+              canManage ? (
                 <>
                   <Pressable
                     style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}

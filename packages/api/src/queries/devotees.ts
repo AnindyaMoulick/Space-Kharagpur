@@ -144,7 +144,9 @@ export function useProfile() {
   return {
     session,
     devotee,
-    isAdmin: devotee?.is_admin ?? false,
+    isAdmin: (devotee?.is_admin ?? false) && !devotee?.removed_at,
+    /** An admin removed this devotee: the app shows a notice and signs them out. */
+    isRemoved: Boolean(devotee?.removed_at),
     isLoading: isSessionLoading || (Boolean(userId) && query.isLoading),
   };
 }

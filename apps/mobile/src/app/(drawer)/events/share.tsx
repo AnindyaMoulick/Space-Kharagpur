@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, ScrollView, Share, StyleSheet, Text, View } f
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { publicFormUrl, useEvent, useForm, useProfile, useSaveForm } from "@space-kharagpur/api";
+import { publicFormUrl, useEvent, useForm, useSaveForm, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { Button, Centered, Hint, StatusPill, formStyles } from "../../../components/forms/ui";
 import { QrCode, type QrCodeHandle } from "../../../components/forms/QrCode";
@@ -16,14 +16,14 @@ import { formatDateTime } from "../../../utils/dateTime";
  */
 export default function ShareFormScreen() {
   const { formId } = useLocalSearchParams<{ formId: string }>();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_events");
   const form = useForm(formId);
   const event = useEvent(form.data?.event_id ?? undefined);
   const saveForm = useSaveForm();
   const qrRef = useRef<QrCodeHandle>(null);
   const [busy, setBusy] = useState(false);
 
-  if (!isAdmin) return <Centered>Only admins can share forms.</Centered>;
+  if (!canManage) return <Centered>You don’t have permission to share forms.</Centered>;
   if (form.error) return <Centered>Couldn’t load this form: {form.error.message}</Centered>;
   if (!form.data) return <Centered>Loading…</Centered>;
 

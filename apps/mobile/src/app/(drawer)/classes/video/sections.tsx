@@ -11,6 +11,7 @@ import {
   useProfile,
   useUpdateClassSection,
   type ClassSection,
+  useCan,
 } from "@space-kharagpur/api";
 import { radii, spacing, videoColors, videoTypography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../../utils/confirm";
@@ -28,7 +29,10 @@ import { confirmDestructive } from "../../../../utils/confirm";
  * Admin-only: every class_sections write policy is is_admin().
  */
 export default function ManageSectionsScreen() {
-  const { isAdmin, isLoading: isProfileLoading } = useProfile();
+  const { isLoading: isProfileLoadingRaw } = useProfile();
+  const access = useCan();
+  const canManage = access.can("manage_classes");
+  const isProfileLoading = isProfileLoadingRaw || access.isLoading;
   const { data: sections, isLoading } = useClassSections();
   const { data: overview } = useClassSectionOverview();
   const createSection = useCreateClassSection();
@@ -65,10 +69,10 @@ export default function ManageSectionsScreen() {
     return [...known, ...extra];
   }, [sections]);
 
-  if (!isProfileLoading && !isAdmin) {
+  if (!isProfileLoading && !canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.emptyNote}>Only admins can manage sections.</Text>
+        <Text style={styles.emptyNote}>You don’t have permission to manage sections.</Text>
       </View>
     );
   }

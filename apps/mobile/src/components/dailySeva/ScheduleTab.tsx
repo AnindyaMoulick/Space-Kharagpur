@@ -3,9 +3,9 @@ import { Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 import {
   useBookDailySeva,
   useDeleteDailySeva,
-  useProfile,
   useSevasForDate,
   type ScheduledSeva,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, shadows, spacing, typography } from "@space-kharagpur/ui";
 import { SHIFTS, formatFullDate } from "../../constants/dailySeva";
@@ -32,7 +32,7 @@ type Props = {
  */
 export function ScheduleTab({ selectedDate, onSelectDate }: Props) {
   const layout = useDailySevaLayout();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const { data: sevas, isLoading, error } = useSevasForDate(selectedDate);
   const bookSeva = useBookDailySeva();
   const deleteSeva = useDeleteDailySeva();
@@ -124,7 +124,7 @@ export function ScheduleTab({ selectedDate, onSelectDate }: Props) {
               variant="schedule"
               isBusy={bookSeva.isPending && bookSeva.variables?.id === item.id}
               onBook={handleBook}
-              onDelete={isAdmin ? handleDelete : undefined}
+              onDelete={canManage ? handleDelete : undefined}
               isDeleting={deleteSeva.isPending && deleteSeva.variables?.id === item.id}
             />
           )}
@@ -139,7 +139,7 @@ export function ScheduleTab({ selectedDate, onSelectDate }: Props) {
         />
       </View>
 
-      {isAdmin ? (
+      {canManage ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add seva"

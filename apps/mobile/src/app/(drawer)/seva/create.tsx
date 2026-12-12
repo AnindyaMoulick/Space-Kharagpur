@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useCreateService, useProfile, useService, useUpdateService, type ServiceType } from "@space-kharagpur/api";
+import { useCreateService, useService, useUpdateService, type ServiceType, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
 export default function CreateOrEditServiceScreen() {
   const { serviceId } = useLocalSearchParams<{ serviceId?: string }>();
   const isEditing = Boolean(serviceId);
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const { data: existing } = useService(serviceId);
   const createService = useCreateService();
   const updateService = useUpdateService();
@@ -29,10 +29,10 @@ export default function CreateOrEditServiceScreen() {
     }
   }, [existing]);
 
-  if (!isAdmin) {
+  if (!canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={typography.body}>Only admins can {isEditing ? "edit" : "create"} a seva.</Text>
+        <Text style={typography.body}>You don’t have permission to {isEditing ? "edit" : "create"} a seva.</Text>
       </View>
     );
   }

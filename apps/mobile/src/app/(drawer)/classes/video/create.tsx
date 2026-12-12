@@ -15,6 +15,7 @@ import {
   resolveChapters,
   youtubeThumbnailUrl,
   type Chapter,
+  useCan,
 } from "@space-kharagpur/api";
 import { radii, spacing, videoColors, videoTypography } from "@space-kharagpur/ui";
 import { formatDuration, parseTimecode } from "../../../../utils/videoFormat";
@@ -45,7 +46,10 @@ const NEW_SECTION = "__new__";
 export default function CreateClassScreen() {
   const { classId } = useLocalSearchParams<{ classId?: string }>();
   const isEditing = Boolean(classId);
-  const { devotee, isAdmin, isLoading: isProfileLoading } = useProfile();
+  const { devotee, isLoading: isProfileLoadingRaw } = useProfile();
+  const access = useCan();
+  const canManage = access.can("manage_classes");
+  const isProfileLoading = isProfileLoadingRaw || access.isLoading;
   const { data: sections } = useClassSections();
   const { data: existing } = useClass(classId);
   const createClass = useCreateClass();
@@ -131,11 +135,11 @@ export default function CreateClassScreen() {
     !hasIncompleteChapter &&
     !isSaving;
 
-  if (!isProfileLoading && !isAdmin) {
+  if (!isProfileLoading && !canManage) {
     return (
       <View style={styles.centered}>
         <Stack.Screen options={{ title: isEditing ? "Edit Class" : "New Class" }} />
-        <Text style={styles.note}>Only admins can add or edit classes.</Text>
+        <Text style={styles.note}>You don’t have permission to add or edit classes.</Text>
       </View>
     );
   }

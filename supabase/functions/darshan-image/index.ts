@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
   // the service role, which bypasses RLS, so the visibility rule has to be
   // restated here or an unpublished submission would be readable by anyone
   // who guessed its id.
-  const canSee = darshan.is_published || devotee.is_admin || darshan.created_by === devotee.id;
+  const canSee = darshan.is_published || devotee.can_manage_darshan || darshan.created_by === devotee.id;
   if (!canSee) return jsonResponse({ error: "Not found" }, 404);
 
   const fileId =

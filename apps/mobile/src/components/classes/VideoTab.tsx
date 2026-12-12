@@ -13,6 +13,7 @@ import {
   useYoutubeSyncState,
   youtubeThumbnailUrl,
   type ClassSection,
+  useCan,
 } from "@space-kharagpur/api";
 import { radii, spacing, videoColors, videoTypography } from "@space-kharagpur/ui";
 import { UNSORTED_SECTION_ID } from "../../constants/classes";
@@ -42,7 +43,8 @@ import { formatPublishedAt } from "../../utils/videoFormat";
  * colours.
  */
 export function VideoTab() {
-  const { devotee, isAdmin } = useProfile();
+  const { devotee } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const setClassNotifications = useSetClassNotificationsEnabled();
   const { data: sections, isLoading, error } = useClassSections();
   const { data: overview } = useClassSectionOverview();
@@ -168,7 +170,7 @@ export function VideoTab() {
       {/* Admin-only, matching the Audio tab: devotees browse and watch, they
           don't add. The database agrees — classes_insert and every
           class_sections write policy are is_admin(). */}
-      {isAdmin ? (
+      {canManage ? (
         <View style={styles.adminRow}>
           <Link href="/classes/video/sections" asChild>
             <Pressable style={styles.adminChip} accessibilityRole="button">
@@ -286,7 +288,7 @@ export function VideoTab() {
           const categorySections = sectionsByCategory.get(category) ?? [];
           // An empty category is only worth a heading for an admin, who can
           // do something about it.
-          if (categorySections.length === 0 && !isAdmin) return null;
+          if (categorySections.length === 0 && !canManage) return null;
 
           return (
             <View key={category} style={styles.categoryBlock}>
@@ -329,7 +331,7 @@ export function VideoTab() {
               name="From the channel"
               count={unsorted?.count ?? 0}
               thumbnailId={unsorted?.latestYoutubeId ?? null}
-              note={isAdmin ? "NOT FILED" : null}
+              note={canManage ? "NOT FILED" : null}
             />
           </View>
         ) : null}

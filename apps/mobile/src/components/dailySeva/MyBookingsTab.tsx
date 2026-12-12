@@ -3,9 +3,9 @@ import {
   useCancelDailySevaBooking,
   useDeleteDailySeva,
   useMyDailySevaBookings,
-  useProfile,
   type BookedSeva,
   type ScheduledSeva,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { SHIFT_LABELS, formatShortDate, formatTimeRange } from "../../constants/dailySeva";
@@ -22,7 +22,7 @@ import { SevaCard } from "./SevaCard";
  */
 export function MyBookingsTab() {
   const layout = useDailySevaLayout();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const { data: bookings, isLoading, error } = useMyDailySevaBookings();
   const cancelBooking = useCancelDailySevaBooking();
   const deleteSeva = useDeleteDailySeva();
@@ -106,7 +106,7 @@ export function MyBookingsTab() {
             variant="booking"
             isBusy={cancelBooking.isPending && cancelBooking.variables?.booking_id === item.booking_id}
             onCancel={handleCancel}
-            onDelete={isAdmin ? handleDelete : undefined}
+            onDelete={canManage ? handleDelete : undefined}
             isDeleting={deleteSeva.isPending && deleteSeva.variables?.id === item.id}
           />
         )}

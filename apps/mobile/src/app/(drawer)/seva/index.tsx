@@ -1,11 +1,11 @@
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
-import { useDeleteService, useProfile, useServices, type Service } from "@space-kharagpur/api";
+import { useDeleteService, useServices, type Service, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../utils/confirm";
 
 export default function SevaListScreen() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const { data: services, isLoading, error } = useServices();
   const deleteService = useDeleteService();
 
@@ -82,7 +82,7 @@ export default function SevaListScreen() {
               ) : null}
             </Pressable>
           </Link>
-          {isAdmin ? (
+          {canManage ? (
             // Sibling of the Link, not nested inside it — a Pressable nested inside
             // the Link's Pressable would fire both this and the navigation on web
             // (react-native-web click events bubble; RN's touch responder system

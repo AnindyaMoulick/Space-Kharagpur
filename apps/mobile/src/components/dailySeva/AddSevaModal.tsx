@@ -16,6 +16,7 @@ import {
   type SevaCategory,
   type SevaEligibility,
   type SevaShift,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import {
@@ -44,7 +45,8 @@ type Props = {
  * under its shift header behind the sheet as soon as it saves.
  */
 export function AddSevaModal({ visible, sevaDate, onClose, onAdded }: Props) {
-  const { devotee, isAdmin } = useProfile();
+  const { devotee } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const createSeva = useCreateDailySeva();
 
   const [title, setTitle] = useState("");
@@ -89,7 +91,7 @@ export function AddSevaModal({ visible, sevaDate, onClose, onAdded }: Props) {
     setEndTime(SHIFT_DEFAULT_TIMES[next].end);
   };
 
-  if (!isAdmin) return null;
+  if (!canManage) return null;
 
   const parsedCapacity = Number.parseInt(capacity, 10);
 

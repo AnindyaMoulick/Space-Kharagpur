@@ -46,6 +46,14 @@
           "photosPermission": "Space Kharagpur uses your photo library to let you set a profile picture."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Space Kharagpur uses the camera to scan event passes at check-in.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-audio",
       [
         "expo-media-library",

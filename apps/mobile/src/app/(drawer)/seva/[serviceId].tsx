@@ -18,6 +18,7 @@ import {
   useService,
   useServiceComments,
   useServiceConfirmedCount,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { CommentRow } from "../../../components/CommentRow";
@@ -27,7 +28,8 @@ type ApplyState = "admin" | "closed" | "apply-confirm" | "apply-request" | "appl
 
 export default function ServiceDetailScreen() {
   const { serviceId } = useLocalSearchParams<{ serviceId: string }>();
-  const { devotee, isAdmin } = useProfile();
+  const { devotee } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const { data: service, isLoading: isServiceLoading } = useService(serviceId);
   const { data: myRow } = useMyVolunteerRow(serviceId, devotee?.id);
   const { data: confirmedCount } = useServiceConfirmedCount(serviceId);
@@ -50,7 +52,7 @@ export default function ServiceDetailScreen() {
   // unrestricted-access rule) — they never see the apply/enroll flow.
   const isFull = service.capacity != null && (confirmedCount ?? 0) >= service.capacity;
   let applyState: ApplyState;
-  if (isAdmin) {
+  if (canManage) {
     applyState = "admin";
   } else if (service.type === "closed") {
     applyState = "closed";
@@ -62,7 +64,7 @@ export default function ServiceDetailScreen() {
     applyState = "already-applied";
   }
 
-  const canComment = isAdmin || Boolean(myRow);
+  const canComment = canManage || Boolean(myRow);
   const threadItems = buildCommentThread(comments ?? []);
 
   const handleApply = () => {
@@ -123,7 +125,7 @@ export default function ServiceDetailScreen() {
       <Stack.Screen
         options={{
           title: service.title,
-          headerRight: isAdmin
+          headerRight: canManage
             ? () => (
                 <Link
                   href={{ pathname: "/seva/create", params: { serviceId: service.id } }}

@@ -12,6 +12,7 @@ import {
   useUpdateDarshan,
   type Darshan,
   type DarshanSlot,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { SLOT_LABELS, SLOT_ORDER } from "../../../constants/darshan";
@@ -29,7 +30,8 @@ async function manipulate(uri: string, maxDimension: number, compress: number): 
 }
 
 export default function UploadDarshanScreen() {
-  const { devotee, isAdmin } = useProfile();
+  const { devotee } = useProfile();
+  const canManage = useCan().can("manage_darshan");
   const [darshanDate, setDarshanDate] = useState(todayDateString());
   const [slot, setSlot] = useState<DarshanSlot>("mangala_aarti");
   const [title, setTitle] = useState("");
@@ -130,7 +132,7 @@ export default function UploadDarshanScreen() {
       setCaption("");
       Alert.alert(
         "Uploaded",
-        isAdmin
+        canManage
           ? "Darshan uploaded to Drive — publish it below when it's ready to show."
           : "Darshan uploaded — an admin will review and publish it.",
       );
@@ -263,7 +265,7 @@ export default function UploadDarshanScreen() {
             // (the DB enforces it either way), but showing controls that
             // would just fail is a worse experience than hiding them.
             const isOwn = darshan.created_by === devotee.id;
-            const canManage = isAdmin || (isOwn && !darshan.is_published);
+            const canEditThis = canManage || (isOwn && !darshan.is_published);
             return (
               <View key={darshan.id} style={styles.row}>
                 <DarshanThumb darshan={darshan} style={styles.rowThumb} />
@@ -275,14 +277,14 @@ export default function UploadDarshanScreen() {
                   </Text>
                 </View>
                 <View style={styles.rowActions}>
-                  {isAdmin ? (
+                  {canManage ? (
                     <Switch
                       value={darshan.is_published}
                       onValueChange={() => handleTogglePublish(darshan)}
                       trackColor={{ true: colors.saffron[500] }}
                     />
                   ) : null}
-                  {canManage ? (
+                  {canEditThis ? (
                     <Pressable onPress={() => handleDelete(darshan)} style={styles.deleteButton}>
                       <Text style={styles.deleteButtonText}>Delete</Text>
                     </Pressable>

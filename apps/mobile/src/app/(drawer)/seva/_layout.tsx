@@ -1,7 +1,7 @@
 import { Link, Stack } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
-import { useProfile } from "@space-kharagpur/api";
+import { useCan } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { useStackTheme } from "../../../theme/ThemeProvider";
 
@@ -57,7 +57,7 @@ function HomeButton() {
 // nested layout, unlike Tabs.
 export default function SevaLayout() {
   const stackTheme = useStackTheme();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_seva");
 
   return (
     <Stack
@@ -74,7 +74,7 @@ export default function SevaLayout() {
           headerLeft: () => <DrawerToggleButton tintColor={colors.text} />,
           headerRight: () => (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {isAdmin && <CreateServiceButton />}
+              {canManage && <CreateServiceButton />}
               <HomeButton />
             </View>
           ),

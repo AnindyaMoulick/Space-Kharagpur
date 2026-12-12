@@ -11,6 +11,7 @@ import {
   useYatras,
   type ComposeLink,
   type NotificationType,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
@@ -20,7 +21,8 @@ type Timing = "now" | "scheduled";
 export default function ComposeNotificationScreen() {
   const { notificationId } = useLocalSearchParams<{ notificationId?: string }>();
   const isEditing = Boolean(notificationId);
-  const { devotee, isAdmin } = useProfile();
+  const { devotee } = useProfile();
+  const canManage = useCan().can("manage_announcements");
   const { data: existing } = useNotification(notificationId);
   const { data: services } = useServices();
   const { data: yatras } = useYatras();
@@ -52,10 +54,10 @@ export default function ComposeNotificationScreen() {
     }
   }, [existing]);
 
-  if (!isAdmin) {
+  if (!canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={typography.body}>Only admins can compose notifications.</Text>
+        <Text style={typography.body}>You don’t have permission to compose notifications.</Text>
       </View>
     );
   }

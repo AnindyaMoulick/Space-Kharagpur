@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Platform, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -8,8 +8,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useAppFonts } from "@space-kharagpur/ui";
-import { useProfile, useSession } from "@space-kharagpur/api";
+import { radii, spacing, typography, useAppFonts } from "@space-kharagpur/ui";
+import { signOut, useProfile, useSession } from "@space-kharagpur/api";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 import { WelcomeOverlay } from "../components/WelcomeOverlay";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -93,7 +93,7 @@ function ThemedStatusBar() {
 }
 
 function RootNavigator() {
-  const { session, isLoading } = useProfile();
+  const { session, isLoading, isRemoved } = useProfile();
   // Registers this device's Expo push token (and wires notification-tap
   // deep-linking to /darshan/[id]) once signed in — see the hook for why
   // it lives here rather than on the darshan screens themselves: it needs
@@ -107,6 +107,12 @@ function RootNavigator() {
     return <BlankScreen />;
   }
 
+  // An admin removed this devotee. The database already refuses them
+  // everything; this just says so instead of showing empty screens.
+  if (session && isRemoved) {
+    return <RemovedScreen />;
+  }
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={Boolean(session)}>
@@ -118,6 +124,40 @@ function RootNavigator() {
       {/* Public form pages: open to everyone, signed in or not. */}
       <Stack.Screen name="f/[slug]" options={{ title: "Form" }} />
     </Stack>
+  );
+}
+
+function RemovedScreen() {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.background,
+        alignItems: "center",
+        justifyContent: "center",
+        padding: spacing.xl,
+        gap: spacing.lg,
+      }}
+    >
+      <Text style={{ ...typography.h3, color: theme.text, textAlign: "center" }}>Your access has been removed</Text>
+      <Text style={{ ...typography.body, color: theme.textSecondary, textAlign: "center" }}>
+        An admin has removed your account from Space Kharagpur. If you think this is a mistake, please speak to a
+        temple admin.
+      </Text>
+      <Pressable
+        onPress={() => signOut()}
+        accessibilityRole="button"
+        style={{
+          backgroundColor: theme.accent,
+          paddingHorizontal: spacing.xl,
+          paddingVertical: spacing.md,
+          borderRadius: radii.md,
+        }}
+      >
+        <Text style={{ ...typography.label, color: "#FFFFFF" }}>Sign out</Text>
+      </Pressable>
+    </View>
   );
 }
 

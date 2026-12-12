@@ -4,11 +4,11 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import {
   useDeleteEvent,
   useEvent,
-  useProfile,
   useSaveEvent,
   type AppEvent,
   type EventLocationType,
   type EventStatus,
+  useCan,
 } from "@space-kharagpur/api";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
 import { Button, Centered, Hint, Input, Label, Segmented, SwitchRow, formStyles } from "../../../components/forms/ui";
@@ -17,10 +17,10 @@ import { fromLocalInput, nextHourPlus, toLocalInput } from "../../../utils/dateT
 
 export default function EditEventScreen() {
   const { eventId } = useLocalSearchParams<{ eventId?: string }>();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_events");
   const { data: existing } = useEvent(eventId);
 
-  if (!isAdmin) return <Centered>Only admins can create or edit events.</Centered>;
+  if (!canManage) return <Centered>You don’t have permission to create or edit events.</Centered>;
   if (eventId && !existing) return <Centered>Loading…</Centered>;
   // Keyed so the editor starts fresh from the loaded event, once.
   return <EventEditor key={existing?.id ?? "new"} eventId={eventId} existing={existing} />;

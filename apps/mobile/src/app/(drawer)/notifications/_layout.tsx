@@ -1,7 +1,7 @@
 import { Link, Stack } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
-import { useProfile } from "@space-kharagpur/api";
+import { useCan } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { useStackTheme } from "../../../theme/ThemeProvider";
 
@@ -57,7 +57,7 @@ function HomeButton() {
 // still refuses non-admins if reached directly).
 export default function NotificationsLayout() {
   const stackTheme = useStackTheme();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_announcements");
 
   return (
     <Stack
@@ -74,7 +74,7 @@ export default function NotificationsLayout() {
           headerLeft: () => <DrawerToggleButton tintColor={colors.text} />,
           headerRight: () => (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {isAdmin && <ComposeButton />}
+              {canManage && <ComposeButton />}
               <HomeButton />
             </View>
           ),

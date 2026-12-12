@@ -3,7 +3,7 @@ import { DrawerContentScrollView, DrawerItemList } from "expo-router/drawer";
 import type { DrawerContentComponentProps } from "expo-router/drawer";
 import { Link } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { useProfile } from "@space-kharagpur/api";
+import { useCan } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { useTheme } from "../../theme/ThemeProvider";
 
@@ -47,12 +47,23 @@ function DrawerContent(props: DrawerContentComponentProps) {
 }
 
 export default function DrawerLayout() {
-  const { isAdmin } = useProfile();
+  const { can, canAny } = useCan();
 
-  return <DrawerNavigator isAdmin={isAdmin} />;
+  return (
+    <DrawerNavigator
+      show={{
+        approvals: can("manage_seva"),
+        events: canAny(["manage_events", "view_event_reports"]),
+        checkIn: canAny(["manage_attendance", "manage_prasadam"]),
+      }}
+    />
+  );
 }
 
-function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
+/** Which permission-gated menu items this devotee sees. */
+type MenuAccess = { approvals: boolean; events: boolean; checkIn: boolean };
+
+function DrawerNavigator({ show }: { show: MenuAccess }) {
   const theme = useTheme();
   return (
     <Drawer
@@ -109,7 +120,7 @@ function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
           in the menu for every user. The screen has to stay declared;
           drawerItemStyle: display: "none" is what actually removes it from
           the menu for non-admins (the screen component itself also
-          double-checks isAdmin — see approvals.tsx — in case someone
+          double-checks the permission — see approvals.tsx — in case someone
           navigates to the URL directly on web). */}
       <Drawer.Screen
         name="approvals"
@@ -117,17 +128,28 @@ function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
           title: "Approvals",
           drawerLabel: "Approvals",
           headerRight: () => <HomeButton />,
-          drawerItemStyle: isAdmin ? undefined : { display: "none" },
+          drawerItemStyle: show.approvals ? undefined : { display: "none" },
         }}
       />
-      {/* Forms & Attendance admin area. Hidden from non-admins the same way
-          as approvals (see the note above); each screen re-checks isAdmin. */}
+      {/* Forms & Attendance area. Hidden the same way as approvals (see the
+          note above); each screen re-checks the permission. */}
       <Drawer.Screen
         name="events"
         options={{
           drawerLabel: "Events & Forms",
           headerShown: false,
-          drawerItemStyle: isAdmin ? undefined : { display: "none" },
+          drawerItemStyle: show.events ? undefined : { display: "none" },
+        }}
+      />
+      {/* Attendance and prasad check-in: manage_attendance or manage_prasadam.
+          Hidden the same way as approvals; the screen re-checks. */}
+      <Drawer.Screen
+        name="check-in"
+        options={{
+          title: "Check-in",
+          drawerLabel: "Check-in",
+          headerRight: () => <HomeButton />,
+          drawerItemStyle: show.checkIn ? undefined : { display: "none" },
         }}
       />
       {/* Opened from the gear on the home header only, so not listed here. */}

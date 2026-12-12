@@ -10,14 +10,14 @@ import { Alert, Platform } from "react-native";
  * the actual mutation lives) never fires. window.confirm is the web
  * equivalent; native platforms still get the normal Alert.alert dialog.
  */
-export function confirmDestructive(title: string, message: string): Promise<boolean> {
+export function confirmDestructive(title: string, message: string, confirmLabel = "Delete"): Promise<boolean> {
   if (Platform.OS === "web") {
     return Promise.resolve(typeof window !== "undefined" ? window.confirm(`${title}\n\n${message}`) : false);
   }
   return new Promise((resolve) => {
     Alert.alert(title, message, [
       { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-      { text: "Delete", style: "destructive", onPress: () => resolve(true) },
+      { text: confirmLabel, style: "destructive", onPress: () => resolve(true) },
     ]);
   });
 }

@@ -1,6 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../client";
-import type { AppEvent, AppRole, EventForm, EventSummary, FormQuestion, PublicForm, SubmitFormResult } from "../types";
+import type {
+  AppEvent,
+  CheckInResult,
+  CheckInType,
+  EventForm,
+  EventSummary,
+  FormQuestion,
+  PublicForm,
+  SubmitFormResult,
+} from "../types";
 
 // Forms & Attendance: events, forms and the shared dropdown settings.
 // Same shape as queries/services.ts: keys, fetch-fn + useQuery hook,
@@ -31,21 +40,7 @@ export const eventsKeys = {
   formCounts: (eventId: string) => ["events", eventId, "form-counts"] as const,
   settings: ["app-settings"] as const,
   summary: (eventId: string) => ["events", eventId, "summary"] as const,
-  role: ["app-role"] as const,
 };
-
-// ---- Role -----------------------------------------------------------------
-
-export function useAppRole() {
-  return useQuery({
-    queryKey: eventsKeys.role,
-    queryFn: async (): Promise<AppRole | null> => {
-      const { data, error } = await supabase.rpc("app_role");
-      if (error) throw error;
-      return data ?? null;
-    },
-  });
-}
 
 // ---- Events ---------------------------------------------------------------
 
@@ -298,6 +293,40 @@ export function useEventSummary(eventId: string | undefined) {
       return data;
     },
     enabled: Boolean(eventId),
+  });
+}
+
+// ---- Check-in (admins and scanners) ---------------------------------------
+
+/**
+ * check_in(): marks a pass as checked in for the event or for prasad.
+ * `scanned` is the raw QR text (SSF:REG:<code>) or a typed code. Pass
+ * `eventId` to reject passes for a different event as wrong_event.
+ * A repeat scan is not an error: it comes back as "already".
+ */
+export function useCheckIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      scanned,
+      type,
+      eventId,
+    }: {
+      scanned: string;
+      type: CheckInType;
+      eventId?: string | null;
+    }): Promise<CheckInResult> => {
+      const { data, error } = await supabase.rpc("check_in", {
+        scanned,
+        scan_type: type,
+        for_event: eventId ?? null,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, { eventId }) => {
+      if (eventId) queryClient.invalidateQueries({ queryKey: eventsKeys.summary(eventId) });
+    },
   });
 }
 

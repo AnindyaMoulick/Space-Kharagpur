@@ -33,8 +33,9 @@ export type Devotee = {
   age: number | null;
   avatar_url: string | null;
   is_admin: boolean;
-  /** Forms & Attendance role on top of is_admin: scanner or viewer. */
-  role: StaffRole | null;
+  /** Set when an admin removed this devotee (soft remove; restorable). */
+  removed_at: string | null;
+  removed_by: string | null;
   /** Chosen app theme id (apps/mobile/src/theme/themes.ts); null = default. */
   theme: string | null;
   /** Opt-in for the "new Darshan published" push. */
@@ -397,12 +398,41 @@ export type AdminMessage = {
 };
 
 // ---------------------------------------------------------------------------
+// Permissions (supabase/migrations/2026-12-12-devotee-permissions.sql)
+// ---------------------------------------------------------------------------
+
+/**
+ * Feature-level permissions an admin grants to devotees. Admins hold all of
+ * them. The database's `permissions` table is the real list; this union
+ * mirrors it so screens get type-checked keys. Adding one: insert a row in
+ * the migration, add the key here, then gate the screen with useCan().
+ */
+export type PermissionKey =
+  | "manage_prasadam"
+  | "manage_attendance"
+  | "manage_events"
+  | "view_event_reports"
+  | "manage_seva"
+  | "manage_classes"
+  | "manage_darshan"
+  | "manage_announcements"
+  | "manage_yatras";
+
+export type PermissionDef = { key: PermissionKey; label: string; description: string | null; sort_order: number };
+
+export type DevoteePermission = {
+  devotee_id: string;
+  permission: PermissionKey;
+  granted_by: string | null;
+  granted_at: string;
+};
+
+// ---------------------------------------------------------------------------
 // Forms & Attendance (supabase/migrations/2026-12-12-forms-and-attendance.sql)
 // ---------------------------------------------------------------------------
 
-export type StaffRole = "scanner" | "viewer";
-/** What app_role() returns: admins come from devotees.is_admin. */
-export type AppRole = "admin" | StaffRole;
+/** Legacy: what app_role() returns, now derived from permissions. Use my_permissions(). */
+export type AppRole = "admin" | "scanner" | "viewer";
 export type EventStatus = "draft" | "published" | "canceled" | "completed";
 export type EventLocationType = "physical" | "virtual" | "hybrid";
 export type FormKind = "registration" | "feedback";
@@ -633,6 +663,11 @@ export interface Database {
       >;
       app_settings: Table<AppSetting, Partial<AppSetting> & { key: string; value: unknown }>;
       feedback_responses: Table<FeedbackResponse, Partial<FeedbackResponse> & { form_id: string }>;
+      permissions: Table<PermissionDef, PermissionDef>;
+      devotee_permissions: Table<
+        DevoteePermission,
+        Partial<DevoteePermission> & { devotee_id: string; permission: PermissionKey }
+      >;
     };
     Views: Record<string, never>;
     Functions: {
@@ -673,6 +708,12 @@ export interface Database {
       submit_form: { Args: { form_slug: string; payload: Record<string, unknown> }; Returns: SubmitFormResult };
       check_in: { Args: { scanned: string; scan_type: CheckInType; for_event?: string | null }; Returns: CheckInResult };
       event_summary: { Args: { for_event: string }; Returns: EventSummary };
+      my_permissions: { Args: Record<string, never>; Returns: PermissionKey[] };
+      reset_devotee_access: { Args: { target: string }; Returns: null };
+      remove_devotee: { Args: { target: string }; Returns: null };
+      restore_devotee: { Args: { target: string }; Returns: null };
+      set_devotee_admin: { Args: { target: string; make_admin: boolean }; Returns: null };
+      set_devotee_permission: { Args: { target: string; perm: PermissionKey; grant_it: boolean }; Returns: null };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

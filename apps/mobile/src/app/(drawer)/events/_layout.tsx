@@ -1,7 +1,7 @@
 import { Link, Stack } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
-import { useProfile } from "@space-kharagpur/api";
+import { useCan } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { useStackTheme } from "../../../theme/ThemeProvider";
 
@@ -34,7 +34,7 @@ function HeaderIconButton({ href, label, glyph, filled }: { href: string; label:
 // as drawer items of their own.
 export default function EventsLayout() {
   const stackTheme = useStackTheme();
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_events");
 
   return (
     <Stack
@@ -51,8 +51,8 @@ export default function EventsLayout() {
           headerLeft: () => <DrawerToggleButton tintColor={colors.text} />,
           headerRight: () => (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {isAdmin && <HeaderIconButton href="/events/lists" label="Form dropdown lists" glyph="☰" />}
-              {isAdmin && <HeaderIconButton href="/events/edit" label="New event" glyph="+" filled />}
+              {canManage && <HeaderIconButton href="/events/lists" label="Form dropdown lists" glyph="☰" />}
+              {canManage && <HeaderIconButton href="/events/edit" label="New event" glyph="+" filled />}
               <HeaderIconButton href="/" label="Go to home" glyph="🏠" />
             </View>
           ),

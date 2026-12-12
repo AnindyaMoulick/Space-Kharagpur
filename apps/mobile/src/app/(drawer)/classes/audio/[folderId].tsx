@@ -6,8 +6,8 @@ import {
   useAudioFolder,
   useAudioTracks,
   useDeleteAudioTrack,
-  useProfile,
   type AudioTrack,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../../utils/confirm";
@@ -15,7 +15,7 @@ import { useTrackPlayer } from "../../../../hooks/useTrackPlayer";
 import { NowPlayingBar } from "../../../../components/NowPlayingBar";
 
 export default function AudioFolderScreen() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_classes");
   const { folderId } = useLocalSearchParams<{ folderId: string }>();
   const { data: folder, isLoading: folderLoading, error: folderError } = useAudioFolder(folderId);
   const { data: tracks, isLoading: tracksLoading } = useAudioTracks();
@@ -64,7 +64,7 @@ export default function AudioFolderScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ title: folder.name }} />
 
-      {isAdmin ? (
+      {canManage ? (
         <View style={styles.adminRow}>
           <Link href={{ pathname: "/classes/audio/create", params: { folderId: folder.id } }} asChild>
             <Pressable style={StyleSheet.flatten([styles.adminChip, styles.adminChipPrimary])}>
@@ -91,7 +91,7 @@ export default function AudioFolderScreen() {
                   <Text style={styles.playIcon}>{isActive && status.playing ? "⏸" : "▶"}</Text>
                   <Text style={[styles.rowTitle, isActive && styles.rowTitleActive]}>{track.title}</Text>
                 </Pressable>
-                {isAdmin ? (
+                {canManage ? (
                   <Pressable
                     style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}
                     onPress={() => handleDeleteTrack(track)}

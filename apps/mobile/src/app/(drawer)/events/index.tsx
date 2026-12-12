@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { useEvents, useProfile, type AppEvent } from "@space-kharagpur/api";
+import { useCan, useEvents, type AppEvent } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { Centered, StatusPill, SwitchRow } from "../../../components/forms/ui";
 import { formatDateTime } from "../../../utils/dateTime";
 import { EVENT_STATUS_LABEL } from "../../../constants/forms";
 
 export default function EventsScreen() {
-  const { isAdmin } = useProfile();
+  const { can, canAny } = useCan();
+  const canManage = can("manage_events");
   const [showHidden, setShowHidden] = useState(false);
   const { data: events, isLoading, error, refetch, isRefetching } = useEvents(showHidden);
 
-  if (!isAdmin) return <Centered>Only admins can manage events and forms.</Centered>;
+  if (!canAny(["manage_events", "view_event_reports"])) {
+    return <Centered>You don’t have permission to see events.</Centered>;
+  }
   if (error) return <Centered>Couldn’t load events: {error.message}</Centered>;
 
   return (
@@ -33,7 +36,9 @@ export default function EventsScreen() {
       }
       ListEmptyComponent={
         isLoading ? null : (
-          <Text style={styles.empty}>No events yet. Tap + at the top to create your first event.</Text>
+          <Text style={styles.empty}>
+            {canManage ? "No events yet. Tap + at the top to create your first event." : "No events yet."}
+          </Text>
         )
       }
       renderItem={({ item }) => <EventRow event={item} />}

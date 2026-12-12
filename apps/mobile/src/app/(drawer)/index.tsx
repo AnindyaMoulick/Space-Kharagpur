@@ -5,6 +5,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   formatDevoteeDisplayName,
+  useCan,
   useFavoriteIds,
   useProfile,
   useTodayDarshans,
@@ -46,7 +47,8 @@ import { SocialRow } from "../../components/home/SocialRow";
  * these don't cover, the shape belongs in components/home/, not inline.
  */
 export default function HomeScreen() {
-  const { isAdmin, devotee } = useProfile();
+  const { devotee } = useProfile();
+  const { canAny } = useCan();
   const { data: todayDarshans } = useTodayDarshans();
   const { data: favoriteIds } = useFavoriteIds(devotee?.id);
   const toggleFavorite = useToggleFavorite(devotee?.id);
@@ -55,7 +57,7 @@ export default function HomeScreen() {
   const homeColors = useHomeColors();
   const styles = useHomeStyles(makeStyles);
 
-  const actions = QUICK_ACTIONS.filter((action) => !action.adminOnly || isAdmin);
+  const actions = QUICK_ACTIONS.filter((action) => !action.requires || canAny(action.requires));
   const contentWidth = width - SHELF_EDGE * 2;
   const shelfCardWidth = useShelfCardWidth();
 

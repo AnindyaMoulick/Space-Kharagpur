@@ -4,16 +4,16 @@ import {
   formatDevoteeDisplayName,
   useDevotee,
   usePendingVolunteers,
-  useProfile,
   useServices,
   useUpdateVolunteerStatus,
   type Service,
   type ServiceVolunteer,
+  useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
 export default function ApprovalsScreen() {
-  const { isAdmin } = useProfile();
+  const canManage = useCan().can("manage_seva");
   const { data: pending, isLoading, error } = usePendingVolunteers();
   const { data: services } = useServices();
 
@@ -26,10 +26,10 @@ export default function ApprovalsScreen() {
   // The drawer already hides this screen's menu item for non-admins (see
   // (drawer)/_layout.tsx), but the route itself is still reachable by
   // typing the URL directly — this is web, so that's not hypothetical.
-  if (!isAdmin) {
+  if (!canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={typography.body}>Only admins can view approvals.</Text>
+        <Text style={typography.body}>You don’t have permission to view approvals.</Text>
       </View>
     );
   }

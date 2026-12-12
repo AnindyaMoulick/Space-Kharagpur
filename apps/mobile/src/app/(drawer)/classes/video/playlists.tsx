@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useClassSections, useProfile } from "@space-kharagpur/api";
+import { useClassSections, useProfile, useCan } from "@space-kharagpur/api";
 import { radii, spacing, videoColors, videoTypography } from "@space-kharagpur/ui";
 import { YOUTUBE_CHANNEL_ID } from "../../../../constants/classes";
 
@@ -114,7 +114,10 @@ async function fetchPlaylistPage(
 }
 
 export default function ChannelPlaylistsScreen() {
-  const { isAdmin, isLoading: isProfileLoading } = useProfile();
+  const { isLoading: isProfileLoadingRaw } = useProfile();
+  const access = useCan();
+  const canManage = access.can("manage_classes");
+  const isProfileLoading = isProfileLoadingRaw || access.isLoading;
   const { data: sections } = useClassSections();
 
   const [playlists, setPlaylists] = useState<ChannelPlaylist[]>([]);
@@ -202,10 +205,10 @@ export default function ChannelPlaylistsScreen() {
     [playlists],
   );
 
-  if (!isProfileLoading && !isAdmin) {
+  if (!isProfileLoading && !canManage) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.note}>Only admins can browse the channel's playlists.</Text>
+        <Text style={styles.note}>You don’t have permission to browse the channel's playlists.</Text>
       </View>
     );
   }
