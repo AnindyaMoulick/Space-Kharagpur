@@ -1,3 +1,5 @@
+import { AppState, Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 
@@ -7,8 +9,8 @@ import type { Database } from "./types";
 // client always constructs; unset real env vars just means every request
 // fails at call time instead, which callers already handle as a normal
 // query/mutation error.
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
+export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
+export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "placeholder-anon-key";
 
 if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY) {
   // eslint-disable-next-line no-console
@@ -20,6 +22,13 @@ if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_A
 
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
+    // Without a storage adapter supabase-js keeps the session in memory on
+    // React Native: everyone was signed out on every cold start, and the
+    // PKCE code verifier was lost if Android killed the app while the
+    // Google browser tab was open (exchangeCodeForSession then fails).
+    storage: AsyncStorage,
+    // React Native has no URL bar to read a session from.
+    detectSessionInUrl: false,
     persistSession: true,
     autoRefreshToken: true,
     // PKCE (rather than the implicit flow) hands back the OAuth result as a
@@ -48,6 +57,19 @@ supabase.auth.getSession().then(({ data }) => {
 supabase.auth.onAuthStateChange((_event, session) => {
   currentAccessToken = session?.access_token ?? null;
 });
+
+// Supabase's React Native guidance: only refresh tokens while the app is in
+// the foreground, so a backgrounded app doesn't burn requests (and a
+// returning one refreshes straight away).
+if (Platform.OS !== "web") {
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") {
+      supabase.auth.startAutoRefresh();
+    } else {
+      supabase.auth.stopAutoRefresh();
+    }
+  });
+}
 
 export function getAccessTokenSync(): string | null {
   return currentAccessToken;

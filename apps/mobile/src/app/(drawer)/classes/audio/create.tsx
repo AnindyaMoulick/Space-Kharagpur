@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "../../../../components/keyboard";
 import { router, useLocalSearchParams } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import { useAudioFolders, useCreateAudioTrack, useProfile } from "@space-kharagpur/api";
@@ -75,7 +76,7 @@ export default function CreateAudioTrackScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Text style={styles.label}>Audio file</Text>
       <Pressable style={styles.filePicker} onPress={handlePickFile} disabled={isPicking}>
         <Text style={styles.filePickerText}>
@@ -130,7 +131,7 @@ export default function CreateAudioTrackScreen() {
           {createTrack.isPending ? "Uploading…" : "Add audio"}
         </Text>
       </Pressable>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

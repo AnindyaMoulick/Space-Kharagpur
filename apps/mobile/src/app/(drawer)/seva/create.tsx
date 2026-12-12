@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "../../../components/keyboard";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useCreateService, useProfile, useService, useUpdateService, type ServiceType } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
@@ -66,7 +67,7 @@ export default function CreateOrEditServiceScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: isEditing ? "Edit Seva" : "New Seva" }} />
 
       <Text style={styles.label}>Title</Text>
@@ -144,7 +145,7 @@ export default function CreateOrEditServiceScreen() {
           {isSubmitting ? "Saving…" : isEditing ? "Save changes" : "Create seva"}
         </Text>
       </Pressable>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

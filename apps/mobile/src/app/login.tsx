@@ -1,14 +1,5 @@
-import { useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   signInWithEmail,
@@ -17,6 +8,7 @@ import {
   type DevoteeGender,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewHandle } from "../components/keyboard";
 
 type EmailMode = "sign-in" | "sign-up";
 
@@ -30,6 +22,10 @@ export default function LoginScreen() {
   // Shown inline rather than via Alert.alert, which is a no-op on web —
   // there a failed sign-in used to look like nothing happened at all.
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewHandle>(null);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const revealFocused = () => scrollRef.current?.scrollToFocusedInput();
 
   const errorText = (error: unknown) =>
     error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -73,133 +69,145 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>Space Kharagpur</Text>
-          <Text style={styles.subtitle}>
-            Seva sign-ups, classes, yatras, and announcements for the IIT Kharagpur ISKCON community.
-          </Text>
+      {/* bottomOffset keeps the Sign in button visible under the focused field. */}
+      <KeyboardAwareScrollView ref={scrollRef} bottomOffset={96} contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Space Kharagpur</Text>
+        <Text style={styles.subtitle}>
+          Seva sign-ups, classes, yatras, and announcements for the IIT Kharagpur ISKCON community.
+        </Text>
 
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+          onPress={handleGoogleSignIn}
+          disabled={isSigningIn}
+        >
+          <Text style={styles.buttonText}>{isSigningIn ? "Signing in…" : "Sign in with Google"}</Text>
+        </Pressable>
+
+        <View style={styles.divider}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>or</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <View style={styles.segmented}>
           <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-            onPress={handleGoogleSignIn}
-            disabled={isSigningIn}
+            style={[styles.segment, emailMode === "sign-in" && styles.segmentActive]}
+            onPress={() => setEmailMode("sign-in")}
           >
-            <Text style={styles.buttonText}>{isSigningIn ? "Signing in…" : "Sign in with Google"}</Text>
+            <Text style={[styles.segmentText, emailMode === "sign-in" && styles.segmentTextActive]}>
+              Sign in
+            </Text>
           </Pressable>
-
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <View style={styles.segmented}>
-            <Pressable
-              style={[styles.segment, emailMode === "sign-in" && styles.segmentActive]}
-              onPress={() => setEmailMode("sign-in")}
-            >
-              <Text style={[styles.segmentText, emailMode === "sign-in" && styles.segmentTextActive]}>
-                Sign in
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.segment, emailMode === "sign-up" && styles.segmentActive]}
-              onPress={() => setEmailMode("sign-up")}
-            >
-              <Text style={[styles.segmentText, emailMode === "sign-up" && styles.segmentTextActive]}>
-                Create account
-              </Text>
-            </Pressable>
-          </View>
-
-          {emailMode === "sign-up" && (
-            <>
-              <TextInput
-                style={styles.input}
-                placeholder="Name"
-                placeholderTextColor={colors.neutral[400]}
-                value={name}
-                onChangeText={setName}
-              />
-              <View style={styles.segmented}>
-                <Pressable
-                  style={[styles.segment, gender === "male" && styles.segmentActive]}
-                  onPress={() => setGender("male")}
-                >
-                  <Text style={[styles.segmentText, gender === "male" && styles.segmentTextActive]}>
-                    Male
-                  </Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.segment, gender === "female" && styles.segmentActive]}
-                  onPress={() => setGender("female")}
-                >
-                  <Text style={[styles.segmentText, gender === "female" && styles.segmentTextActive]}>
-                    Female
-                  </Text>
-                </Pressable>
-              </View>
-            </>
-          )}
-
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            placeholderTextColor={colors.neutral[400]}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-          />
-          <TextInput
-            style={styles.input}
-            placeholder="Password"
-            placeholderTextColor={colors.neutral[400]}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-          />
-
           <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.outlineButton,
-              pressed && styles.outlineButtonPressed,
-              (!email.trim() ||
-                !password ||
-                (emailMode === "sign-up" && (!name.trim() || !gender))) &&
-                styles.buttonDisabled,
-            ]}
-            onPress={handleEmailSubmit}
-            disabled={
-              isSigningIn ||
-              !email.trim() ||
+            style={[styles.segment, emailMode === "sign-up" && styles.segmentActive]}
+            onPress={() => setEmailMode("sign-up")}
+          >
+            <Text style={[styles.segmentText, emailMode === "sign-up" && styles.segmentTextActive]}>
+              Create account
+            </Text>
+          </Pressable>
+        </View>
+
+        {emailMode === "sign-up" && (
+          <>
+            <TextInput
+              style={styles.input}
+              placeholder="Name"
+              placeholderTextColor={colors.neutral[400]}
+              value={name}
+              onChangeText={setName}
+              onFocus={revealFocused}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => emailRef.current?.focus()}
+            />
+            <View style={styles.segmented}>
+              <Pressable
+                style={[styles.segment, gender === "male" && styles.segmentActive]}
+                onPress={() => setGender("male")}
+              >
+                <Text style={[styles.segmentText, gender === "male" && styles.segmentTextActive]}>
+                  Male
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[styles.segment, gender === "female" && styles.segmentActive]}
+                onPress={() => setGender("female")}
+              >
+                <Text style={[styles.segmentText, gender === "female" && styles.segmentTextActive]}>
+                  Female
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+
+        <TextInput
+          ref={emailRef}
+          style={styles.input}
+          placeholder="Email"
+          placeholderTextColor={colors.neutral[400]}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          autoComplete="email"
+          textContentType="emailAddress"
+          onFocus={revealFocused}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+        />
+        <TextInput
+          ref={passwordRef}
+          style={styles.input}
+          placeholder="Password"
+          placeholderTextColor={colors.neutral[400]}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete={emailMode === "sign-up" ? "new-password" : "current-password"}
+          onFocus={revealFocused}
+          returnKeyType="done"
+          onSubmitEditing={handleEmailSubmit}
+        />
+
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.outlineButton,
+            pressed && styles.outlineButtonPressed,
+            (!email.trim() ||
               !password ||
-              (emailMode === "sign-up" && (!name.trim() || !gender))
-            }
-          >
-            <Text style={styles.outlineButtonText}>
-              {isSigningIn ? "Please wait…" : emailMode === "sign-up" ? "Create account" : "Sign in"}
-            </Text>
-          </Pressable>
+              (emailMode === "sign-up" && (!name.trim() || !gender))) &&
+              styles.buttonDisabled,
+          ]}
+          onPress={handleEmailSubmit}
+          disabled={
+            isSigningIn ||
+            !email.trim() ||
+            !password ||
+            (emailMode === "sign-up" && (!name.trim() || !gender))
+          }
+        >
+          <Text style={styles.outlineButtonText}>
+            {isSigningIn ? "Please wait…" : emailMode === "sign-up" ? "Create account" : "Sign in"}
+          </Text>
+        </Pressable>
 
-          {message && (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[styles.message, message.kind === "error" && styles.messageError]}
-            >
-              {message.text}
-            </Text>
-          )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {message && (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.message, message.kind === "error" && styles.messageError]}
+          >
+            {message.text}
+          </Text>
+        )}
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

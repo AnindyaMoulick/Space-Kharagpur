@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -48,6 +49,9 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      {/* Dark icons on every screen: the app's backgrounds are all light, and
+          "auto" would follow the phone's dark mode and turn them white. */}
+      <StatusBar style="dark" />
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{

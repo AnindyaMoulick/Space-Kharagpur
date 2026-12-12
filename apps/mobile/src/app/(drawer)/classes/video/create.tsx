@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "../../../../components/keyboard";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import {
   CLASS_CATEGORIES,
@@ -191,7 +192,7 @@ export default function CreateClassScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: isEditing ? "Edit Class" : "New Class" }} />
 
       <Text style={styles.label}>Category</Text>
@@ -368,7 +369,7 @@ export default function CreateClassScreen() {
           {isSaving ? "Saving…" : isEditing ? "Save changes" : "Add class"}
         </Text>
       </Pressable>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

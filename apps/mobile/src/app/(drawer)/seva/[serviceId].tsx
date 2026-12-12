@@ -2,14 +2,13 @@ import { useState } from "react";
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "../../../components/keyboard";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
 import {
   useAddServiceComment,
@@ -120,7 +119,6 @@ export default function ServiceDetailScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <Stack.Screen
         options={{

@@ -1,14 +1,13 @@
 import { useState } from "react";
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "../../../components/keyboard";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
 import {
   useAddNotificationComment,
@@ -89,7 +88,7 @@ export default function NotificationDetailScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={styles.container}>
       <Stack.Screen
         options={{
           title: notification.type === "reminder" ? "Reminder" : "Announcement",

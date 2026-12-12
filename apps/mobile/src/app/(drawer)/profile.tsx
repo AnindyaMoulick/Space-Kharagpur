@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "../../components/keyboard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { signOut, uploadAvatar, useProfile, useUpdateDevotee, type DevoteeGender } from "@space-kharagpur/api";
@@ -98,7 +99,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <KeyboardAwareScrollView contentContainerStyle={styles.content}>
         <Pressable style={styles.avatarWrapper} onPress={handlePickAvatar} disabled={isUploadingAvatar}>
           {devotee.avatar_url ? (
             <Image source={{ uri: devotee.avatar_url }} style={styles.avatar} />
@@ -183,7 +184,7 @@ export default function ProfileScreen() {
         >
           <Text style={styles.signOutButtonText}>Sign out</Text>
         </Pressable>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

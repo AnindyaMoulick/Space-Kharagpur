@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "../../../../components/keyboard";
 import {
   CLASS_CATEGORIES,
   classCategoryLabel,
@@ -154,7 +155,7 @@ export default function ManageSectionsScreen() {
   const isSaving = createSection.isPending || updateSection.isPending;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.formCard}>
         <Text style={styles.formTitle}>{editing ? "Edit section" : "New section"}</Text>
 
@@ -287,7 +288,7 @@ export default function ManageSectionsScreen() {
           </View>
         );
       })}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

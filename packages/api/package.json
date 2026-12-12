@@ -12,7 +12,9 @@
     "@tanstack/react-query": "^5.101.4"
   },
   "peerDependencies": {
+    "@react-native-async-storage/async-storage": "*",
     "react": "*",
+    "react-native": "*",
     "expo-linking": "*",
     "expo-web-browser": "*"
   },

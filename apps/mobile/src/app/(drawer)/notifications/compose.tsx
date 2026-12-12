@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, ScrollView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "../../../components/keyboard";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import {
   useCreateNotification,
@@ -96,7 +97,7 @@ export default function ComposeNotificationScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <KeyboardAwareScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: isEditing ? "Edit Notification" : "Compose" }} />
 
       <Text style={styles.label}>Type</Text>
@@ -202,7 +203,7 @@ export default function ComposeNotificationScreen() {
                 : "Schedule"}
         </Text>
       </Pressable>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 

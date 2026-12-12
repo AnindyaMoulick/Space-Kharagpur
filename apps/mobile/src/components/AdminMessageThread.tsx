@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "./keyboard";
 import { formatDevoteeDisplayName, useDevotee, useProfile, useSendAdminMessage, useThread } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 
@@ -35,7 +36,7 @@ export function AdminMessageThread({ devoteeId }: { devoteeId: string }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={styles.container}>
       <FlatList
         style={styles.list}
         contentContainerStyle={styles.listContent}

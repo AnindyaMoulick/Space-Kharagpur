@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { supabase } from "../client";
+import { supabase, supabaseAnonKey, supabaseUrl } from "../client";
 import type { DevoteeGender } from "../types";
 
 // Lets the in-app browser tab close itself and hand control back to the app
@@ -39,13 +39,23 @@ export function useSession() {
 }
 
 /**
- * signInWithOAuth() on its own just returns a URL — it doesn't open
- * anything, which is why this used to silently do nothing on native (no
- * browser, no account picker). We have to open that URL ourselves in an
- * in-app browser tab, wait for Google to redirect back to `redirectTo`, then
- * exchange the `?code=` it hands back for a real Supabase session.
+ * Google sign-in goes through Supabase Auth in a browser tab (not the native
+ * Google Sign-In / Credential Manager SDK), so no Android OAuth client or
+ * SHA-1 fingerprint is involved. What it needs is server-side config:
+ *   1. Supabase → Authentication → Sign In / Providers → Google enabled,
+ *      with a Google Cloud "Web application" OAuth client ID and secret.
+ *   2. That Google client's authorized redirect URI set to
+ *      `<SUPABASE_URL>/auth/v1/callback`.
+ *   3. Supabase → Authentication → URL Configuration → Redirect URLs
+ *      containing this app's scheme (`space-kharagpur://**`).
+ *
+ * signInWithOAuth() on its own just returns a URL. We open it in an in-app
+ * browser tab, wait for Supabase to redirect back to `redirectTo`, then
+ * exchange the `?code=` it hands back for a session.
  */
 export async function signInWithGoogle() {
+  await assertGoogleProviderEnabled();
+
   const redirectTo = Linking.createURL("/");
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -61,14 +71,65 @@ export async function signInWithGoogle() {
     return;
   }
 
-  const { queryParams } = Linking.parse(result.url);
-  const code = queryParams?.code;
-  if (typeof code !== "string") {
-    throw new Error("Google sign-in didn't return an authorization code.");
+  // On failure Supabase redirects back with error details instead of a
+  // code, in the query string or the #fragment. Surface them verbatim.
+  const params = redirectParams(result.url);
+  if (params.error || params.error_description) {
+    throw new Error(
+      `Google sign-in failed (${params.error_code ?? params.error ?? "unknown"}): ` +
+        `${params.error_description ?? "no description"}`,
+    );
+  }
+  const code = params.code;
+  if (!code) {
+    throw new Error(
+      `Google sign-in didn't return an authorization code. Check that ${redirectTo} ` +
+        "matches an entry in Supabase → Authentication → URL Configuration → Redirect URLs.",
+    );
   }
 
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) throw exchangeError;
+}
+
+/**
+ * When the Google provider is disabled, Supabase answers the sign-in URL
+ * with a bare JSON error page inside the browser tab, which tells the user
+ * nothing. Ask the auth server up front instead and fail with a clear message.
+ */
+async function assertGoogleProviderEnabled() {
+  let enabled: boolean | undefined;
+  try {
+    const response = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+      headers: { apikey: supabaseAnonKey },
+    });
+    const settings = (await response.json()) as { external?: Record<string, boolean> };
+    enabled = settings.external?.google;
+  } catch {
+    // Offline or settings unreachable: let the normal flow report it.
+    return;
+  }
+  if (enabled === false) {
+    throw new Error(
+      "Google sign-in is not enabled on the server yet (Supabase → Authentication → " +
+        "Sign In / Providers → Google). Use email sign-in for now.",
+    );
+  }
+}
+
+function redirectParams(url: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const hashAt = url.indexOf("#");
+  const beforeHash = hashAt === -1 ? url : url.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : url.slice(hashAt + 1);
+  const queryAt = beforeHash.indexOf("?");
+  const query = queryAt === -1 ? "" : beforeHash.slice(queryAt + 1);
+  for (const part of [query, hash]) {
+    new URLSearchParams(part).forEach((value, key) => {
+      out[key] = value;
+    });
+  }
+  return out;
 }
 
 /**

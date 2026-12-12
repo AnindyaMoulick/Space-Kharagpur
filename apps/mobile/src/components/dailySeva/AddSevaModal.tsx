@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "../keyboard";
 import {
   useCreateDailySeva,
   useProfile,
@@ -155,7 +154,6 @@ export function AddSevaModal({ visible, sevaDate, onClose, onAdded }: Props) {
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.scrim}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={styles.sheet}>
           <View style={styles.header}>
