@@ -1,17 +1,19 @@
 import { useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Pressable,
   StyleSheet,
+  Text,
   View,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
 import { Linking } from "react-native";
-import { radii, shadows, spacing } from "@space-kharagpur/ui";
-import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
+import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
+import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import type { Announcement } from "../../constants/home";
 
 /** Poster proportions — taller than a banner, shorter than a portrait card. */
@@ -56,10 +58,7 @@ export function AnnouncementCarousel({ items }: { items: readonly Announcement[]
               accessibilityRole={item.url ? "link" : "image"}
               accessibilityLabel={item.title}
             >
-              <Image
-                source={{ uri: item.imageUrl }}
-                style={[styles.poster, { width: cardWidth, height: cardWidth / ASPECT }]}
-              />
+              <Poster item={item} width={cardWidth} />
             </Pressable>
           </View>
         )}
@@ -70,6 +69,37 @@ export function AnnouncementCarousel({ items }: { items: readonly Announcement[]
             <View key={item.key} style={[styles.dot, i === index && styles.dotActive]} />
           ))}
         </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * One poster: a spinner on the card while the image loads, and the
+ * announcement's title on the card if it can't load, so the slot never
+ * shows as an empty grey box.
+ */
+function Poster({ item, width }: { item: Announcement; width: number }) {
+  const styles = useHomeStyles(makeStyles);
+  const homeColors = useHomeColors();
+  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  const size = { width, height: width / ASPECT };
+  return (
+    <View style={[styles.poster, size]}>
+      {state !== "failed" ? (
+        <Image
+          source={{ uri: item.imageUrl }}
+          style={[StyleSheet.absoluteFill, styles.posterImage]}
+          onLoad={() => setState("loaded")}
+          onError={() => setState("failed")}
+          accessibilityIgnoresInvertColors
+        />
+      ) : null}
+      {state === "loading" ? <ActivityIndicator color={homeColors.accent} /> : null}
+      {state === "failed" ? (
+        <Text style={styles.fallbackTitle} numberOfLines={3}>
+          {item.title}
+        </Text>
       ) : null}
     </View>
   );
@@ -88,7 +118,19 @@ const makeStyles = (homeColors: HomeColors) =>
     backgroundColor: homeColors.surfaceIce,
     borderWidth: 1,
     borderColor: homeColors.border,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
     ...shadows.card,
+  },
+  posterImage: {
+    borderRadius: radii.lg,
+  },
+  fallbackTitle: {
+    ...typography.bannerTitle,
+    color: homeColors.heading,
+    textAlign: "center",
   },
   dots: {
     flexDirection: "row",

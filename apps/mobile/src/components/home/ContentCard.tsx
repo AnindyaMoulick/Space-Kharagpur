@@ -9,7 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Link, type Href } from "expo-router";
+import { router, type Href } from "expo-router";
 import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 
@@ -67,16 +67,12 @@ export function ContentCard({
     </View>
   );
 
-  if (href) {
+  // router.push rather than <Link asChild>: Link's Slot drops a style
+  // *function* from its child, which silently loses the pressed state.
+  const handlePress = href ? () => router.push(href) : onPress;
+  if (handlePress) {
     return (
-      <Link href={href} asChild>
-        <Pressable style={({ pressed }) => (pressed ? styles.pressed : undefined)}>{content}</Pressable>
-      </Link>
-    );
-  }
-  if (onPress) {
-    return (
-      <Pressable onPress={onPress} style={({ pressed }) => (pressed ? styles.pressed : undefined)}>
+      <Pressable onPress={handlePress} style={({ pressed }) => (pressed ? styles.pressed : undefined)}>
         {content}
       </Pressable>
     );

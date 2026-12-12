@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { Link } from "expo-router";
+import { router } from "expo-router";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -80,40 +80,46 @@ export default function HomeScreen() {
       stickyHeaderIndices={[0]}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1 — Sticky header. Paisley watermark behind the greeting, avatar right. */}
-      {/* paddingTop clears the phone's status bar (clock, battery): the app
-          draws edge-to-edge, so without it the greeting sat under the clock. */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <PaisleyOrnament corner="tl" size={110} opacity={0.12} color={homeColors.headerText} />
-        <View style={styles.headerText}>
-          <Text style={styles.greeting}>Hare Krishna!</Text>
-          <Text style={styles.name} numberOfLines={1}>
-            {devotee ? formatDevoteeDisplayName(devotee) : "Devotee"}
-          </Text>
+      {/* 1 — Sticky header. The outer View is what the ScrollView makes
+          sticky: it restyles that direct child, so the actual row lives one
+          level in and keeps its layout. paddingTop clears the phone's
+          status bar (clock, battery) — the app draws edge-to-edge. */}
+      <View style={styles.headerSticky}>
+        <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+          <PaisleyOrnament corner="tl" size={110} opacity={0.12} color={homeColors.headerText} />
+          <View style={styles.headerText}>
+            <Text style={styles.greeting}>Hare Krishna!</Text>
+            <Text style={styles.name} numberOfLines={1} ellipsizeMode="tail">
+              {devotee ? formatDevoteeDisplayName(devotee) : "Devotee"}
+            </Text>
+          </View>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push("/settings")}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
+            >
+              <SettingsGlyph color={homeColors.headerText} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/profile")}
+              accessibilityRole="button"
+              accessibilityLabel="Open your profile"
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              {devotee?.avatar_url ? (
+                <Image source={{ uri: devotee.avatar_url }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarFallback]}>
+                  <Text style={styles.avatarInitial}>
+                    {(devotee?.name ?? "D").trim().charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
         </View>
-        <Link href="/settings" asChild>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            hitSlop={8}
-            style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
-          >
-            <SettingsGlyph color={homeColors.headerText} />
-          </Pressable>
-        </Link>
-        <Link href="/profile" asChild>
-          <Pressable accessibilityRole="button" accessibilityLabel="Open your profile">
-            {devotee?.avatar_url ? (
-              <Image source={{ uri: devotee.avatar_url }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatar, styles.avatarFallback]}>
-                <Text style={styles.avatarInitial}>
-                  {(devotee?.name ?? "D").trim().charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        </Link>
       </View>
 
       {/* 2 — Quick actions. */}
@@ -235,12 +241,12 @@ function InspirationCard({ inspiration, width }: { inspiration: Inspiration; wid
   );
 }
 
-const AVATAR_SIZE = 44;
+const AVATAR_SIZE = 46;
 
 /** Gear outline for the Settings button in the home header. */
 function SettingsGlyph({ color }: { color: string }) {
   return (
-    <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
       <Circle cx={12} cy={12} r={3} />
       <Path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </Svg>
@@ -256,12 +262,14 @@ const makeStyles = (homeColors: HomeColors) =>
   content: {
     paddingBottom: spacing.xxl,
   },
+  headerSticky: {
+    backgroundColor: homeColors.header,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
     backgroundColor: homeColors.header,
     // The paisley is absolutely positioned inside this row, so it has to be
@@ -269,8 +277,15 @@ const makeStyles = (homeColors: HomeColors) =>
     // sticks.
     overflow: "hidden",
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+  },
   headerText: {
     flex: 1,
+    // Lets a long name shrink and truncate instead of pushing the icons.
+    minWidth: 0,
   },
   greeting: {
     ...typography.caption,
@@ -284,13 +299,13 @@ const makeStyles = (homeColors: HomeColors) =>
     ...typography.greetingName,
     color: homeColors.headerText,
   },
+  // 24px gear in a 44px tap area.
   settingsButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: spacing.sm,
   },
   avatar: {
     width: AVATAR_SIZE,
@@ -306,10 +321,13 @@ const makeStyles = (homeColors: HomeColors) =>
     ...typography.cardTitle,
     color: homeColors.heading,
   },
+  // Scrolls sideways (admins get 7 actions) with the page's 16px padding at
+  // both ends, 20px below the header and 24px above the next section.
   quickActions: {
     paddingHorizontal: spacing.lg,
+    paddingTop: 20,
     paddingBottom: spacing.xl,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   section: {
     marginBottom: spacing.xl,
@@ -318,19 +336,15 @@ const makeStyles = (homeColors: HomeColors) =>
     paddingHorizontal: spacing.lg,
   },
   /**
-   * Sits between the darshan status banner and "Programs Near You". Its own
-   * margins are the whole gap on both sides — the banners above and below
-   * contribute none, so these two numbers are what lands on screen.
-   *
-   * Written out here rather than reusing SectionHeader: that component
-   * carries a bottom margin of its own, which would quietly add to the 40.
+   * Sits under the darshan status banner (which has no bottom margin), so
+   * its top margin is the standard 24px section gap.
    */
   programInfoHeading: {
     ...typography.sectionHeader,
     color: homeColors.heading,
     paddingHorizontal: spacing.lg,
-    marginTop: 60,
-    marginBottom: 40,
+    marginTop: spacing.xl,
+    marginBottom: spacing.lg,
   },
   pressed: {
     opacity: 0.85,

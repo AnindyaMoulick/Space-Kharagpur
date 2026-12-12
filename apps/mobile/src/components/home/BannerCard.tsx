@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Link, type Href } from "expo-router";
+import { router, type Href } from "expo-router";
 import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import { BannerOrnaments } from "./PaisleyOrnament";
@@ -41,16 +41,13 @@ export function BannerCard({
     </View>
   );
 
-  if (href) {
+  // router.push rather than <Link asChild>: Link's Slot drops a style
+  // *function* from its child, which is what made the linked Darshan banner
+  // lose its side margins and run edge to edge.
+  const handlePress = href ? () => router.push(href) : onPress;
+  if (handlePress) {
     return (
-      <Link href={href} asChild>
-        <Pressable style={({ pressed }) => [wrapperStyle, pressed && styles.pressed]}>{content}</Pressable>
-      </Link>
-    );
-  }
-  if (onPress) {
-    return (
-      <Pressable onPress={onPress} style={({ pressed }) => [wrapperStyle, pressed && styles.pressed]}>
+      <Pressable onPress={handlePress} style={({ pressed }) => [wrapperStyle, pressed && styles.pressed]}>
         {content}
       </Pressable>
     );
@@ -62,10 +59,8 @@ const makeStyles = (homeColors: HomeColors) =>
   StyleSheet.create({
   wrapper: {
     paddingHorizontal: spacing.lg,
-    // Sized so two banners stacked back to back (darshan status directly
-    // above "Programs Near You" on a day with no darshan published) still
-    // read as two separate cards rather than one block.
-    marginBottom: spacing.xxl,
+    // The home page's one gap between sections.
+    marginBottom: spacing.xl,
   },
   pressed: {
     opacity: 0.9,

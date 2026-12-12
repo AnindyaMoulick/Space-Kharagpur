@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Link, type Href } from "expo-router";
+import { router, type Href } from "expo-router";
 import { spacing, typography } from "@space-kharagpur/ui";
 import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 
-const CIRCLE_SIZE = 72;
+/** Circle size and the slot each action takes (wide enough for "Daily Seva"). */
+export const QUICK_ACTION_CIRCLE = 64;
+export const QUICK_ACTION_WIDTH = 76;
 
 /**
  * One entry in the quick-actions strip: a deep-bronze circle with an
@@ -16,8 +18,9 @@ const CIRCLE_SIZE = 72;
 export function QuickActionCircle({ label, icon, href }: { label: string; icon: string; href: Href }) {
   const styles = useHomeStyles(makeStyles);
   return (
-    <Link href={href} asChild>
-      <Pressable
+    // router.push rather than <Link asChild>, which drops a style function.
+    <Pressable
+        onPress={() => router.push(href)}
         style={({ pressed }) => [styles.item, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -29,29 +32,28 @@ export function QuickActionCircle({ label, icon, href }: { label: string; icon: 
           {label}
         </Text>
       </Pressable>
-    </Link>
   );
 }
 
 const makeStyles = (homeColors: HomeColors) =>
   StyleSheet.create({
   item: {
-    width: CIRCLE_SIZE + spacing.md,
+    width: QUICK_ACTION_WIDTH,
     alignItems: "center",
   },
   pressed: {
     opacity: 0.7,
   },
   circle: {
-    width: CIRCLE_SIZE,
-    height: CIRCLE_SIZE,
-    borderRadius: CIRCLE_SIZE / 2,
+    width: QUICK_ACTION_CIRCLE,
+    height: QUICK_ACTION_CIRCLE,
+    borderRadius: QUICK_ACTION_CIRCLE / 2,
     backgroundColor: homeColors.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   icon: {
-    fontSize: 30,
+    fontSize: 28,
   },
   label: {
     ...typography.label,

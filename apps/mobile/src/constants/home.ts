@@ -115,17 +115,17 @@ export const ANNOUNCEMENTS: Announcement[] = [
   {
     key: "janmashtami",
     title: "Sri Krishna Janmashtami",
-    imageUrl: "https://placehold.co/1280x720/E8622C/FFFFFF?text=Sri+Krishna+Janmashtami",
+    imageUrl: "https://placehold.co/1280x720/E8622C/FFFFFF.png?text=Sri+Krishna+Janmashtami",
   },
   {
     key: "gita-course",
     title: "Bhagavad Gita Course — new batch",
-    imageUrl: "https://placehold.co/1280x720/8B5E2F/FFFFFF?text=Bhagavad+Gita+Course",
+    imageUrl: "https://placehold.co/1280x720/8B5E2F/FFFFFF.png?text=Bhagavad+Gita+Course",
   },
   {
     key: "sunday-feast",
     title: "Sunday Love Feast",
-    imageUrl: "https://placehold.co/1280x720/C8952F/FFFFFF?text=Sunday+Love+Feast",
+    imageUrl: "https://placehold.co/1280x720/C8952F/FFFFFF.png?text=Sunday+Love+Feast",
   },
 ];
 
@@ -163,13 +163,13 @@ export const EVENTS: EventItem[] = [
     key: "kirtan-mela",
     title: "Kirtan Mela",
     subtitle: "An evening of continuous kirtan · 17 August",
-    imageUrl: "https://placehold.co/800x450/E8622C/FFFFFF?text=Kirtan+Mela",
+    imageUrl: "https://placehold.co/800x450/E8622C/FFFFFF.png?text=Kirtan+Mela",
   },
   {
     key: "gita-quiz",
     title: "Gita Quiz",
     subtitle: "Campus-wide quiz on Bhagavad Gita · 24 August",
-    imageUrl: "https://placehold.co/800x450/8B5E2F/FFFFFF?text=Gita+Quiz",
+    imageUrl: "https://placehold.co/800x450/8B5E2F/FFFFFF.png?text=Gita+Quiz",
   },
 ];
 
@@ -185,6 +185,6 @@ export interface Panorama {
 export const TEMPLE_360: Panorama = {
   label: "Temple 360° Darshan",
   subtitle: "Tap to view full screen",
-  imageUrl: "https://placehold.co/1200x675/6B4423/FFFFFF?text=Temple+360",
+  imageUrl: "https://placehold.co/1200x675/6B4423/FFFFFF.png?text=Temple+360",
   url: "https://www.google.com/maps",
 };
