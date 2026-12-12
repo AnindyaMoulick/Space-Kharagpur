@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { useProfile } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 function ComposeButton() {
   return (
@@ -55,15 +56,15 @@ function HomeButton() {
 // items. The "+" compose shortcut only shows for admins (compose itself
 // still refuses non-admins if reached directly).
 export default function NotificationsLayout() {
+  const stackTheme = useStackTheme();
   const { isAdmin } = useProfile();
 
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.neutral[0] },
         headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
         headerRight: () => <HomeButton />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

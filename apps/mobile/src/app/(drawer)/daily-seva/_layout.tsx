@@ -2,6 +2,7 @@ import { Link, Stack } from "expo-router";
 import { Pressable, Text } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { colors, fontFamily, spacing } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 // Same top-right home shortcut the other sections carry.
 function HomeButton() {
@@ -36,10 +37,10 @@ function HomeButton() {
  * an in-screen tab bar, not navigation.
  */
 export default function DailySevaLayout() {
+  const stackTheme = useStackTheme();
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
         // Smaller than the app's h3: the title is three words in caps, which
         // at 22pt serif wraps on a narrow phone. (Only fontFamily/fontSize/
         // fontWeight/color are accepted here — no letterSpacing.)
@@ -48,8 +49,8 @@ export default function DailySevaLayout() {
           fontSize: 18,
           color: colors.textPrimary,
         },
-        headerTintColor: colors.textPrimary,
         headerRight: () => <HomeButton />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

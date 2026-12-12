@@ -2,6 +2,7 @@ import { Link, Stack } from "expo-router";
 import { Pressable, Text } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 // Top-right shortcut back to the home dashboard, shown on every screen
 // in this stack.
@@ -28,13 +29,13 @@ function HomeButton() {
 }
 
 export default function ContactAdminLayout() {
+  const stackTheme = useStackTheme();
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.card },
         headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
         headerRight: () => <HomeButton />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

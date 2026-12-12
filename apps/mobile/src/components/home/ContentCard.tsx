@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Link, type Href } from "expo-router";
 import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 
 /**
  * The standard white card: radius 16, no border, one soft shadow, 16 of
@@ -54,6 +54,7 @@ export function ContentCard({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
+  const styles = useHomeStyles(makeStyles);
   const content = (
     <View style={[styles.card, width !== undefined && { width }, style]}>
       {image ? <Image source={image} style={[styles.image, { height: imageHeight }]} /> : null}
@@ -83,7 +84,8 @@ export function ContentCard({
   return content;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   card: {
     backgroundColor: homeColors.surface,
     borderRadius: radii.lg,

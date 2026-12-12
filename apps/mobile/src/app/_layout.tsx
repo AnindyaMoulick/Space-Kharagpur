@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -8,11 +8,12 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { colors, useAppFonts } from "@space-kharagpur/ui";
+import { useAppFonts } from "@space-kharagpur/ui";
 import { useProfile, useSession } from "@space-kharagpur/api";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 import { WelcomeOverlay } from "../components/WelcomeOverlay";
 import { UpdateBanner } from "../components/UpdateBanner";
+import { ThemeProvider, useTheme, useThemeLoaded } from "../theme/ThemeProvider";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -35,7 +36,10 @@ export default function RootLayout() {
   const { fontsLoaded, fontError } = useAppFonts();
   const { isLoading: isSessionLoading } = useSession();
 
-  const isReady = (fontsLoaded || Boolean(fontError)) && !isSessionLoading;
+  // The saved theme is read before the splash hides, so the first screen
+  // already has the right colours.
+  const themeLoaded = useThemeLoaded();
+  const isReady = (fontsLoaded || Boolean(fontError)) && !isSessionLoading && themeLoaded;
 
   useEffect(() => {
     if (isReady) {
@@ -49,9 +53,6 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      {/* Dark icons on every screen: the app's backgrounds are all light, and
-          "auto" would follow the phone's dark mode and turn them white. */}
-      <StatusBar style="dark" />
       <PersistQueryClientProvider
         client={queryClient}
         persistOptions={{
@@ -68,12 +69,27 @@ export default function RootLayout() {
           buster: "v2",
         }}
       >
-        <RootNavigator />
+        <ThemeProvider>
+          <ThemedStatusBar />
+          <RootNavigator />
+        </ThemeProvider>
       </PersistQueryClientProvider>
       <UpdateBanner />
-      <WelcomeOverlay />
+      {/* App launch screen only. The web build mostly serves public form
+          links (/f/…), where a 3.5 s splash would just be in the way. */}
+      {Platform.OS !== "web" && <WelcomeOverlay />}
     </GestureHandlerRootView>
   );
+}
+
+/**
+ * Status bar icons follow the theme. Every theme's top bar is a bright
+ * colour, so this is "dark" icons today; "auto" is never used because it
+ * follows the phone's dark mode, not the app's.
+ */
+function ThemedStatusBar() {
+  const theme = useTheme();
+  return <StatusBar style={theme.statusBar} />;
 }
 
 function RootNavigator() {
@@ -88,7 +104,7 @@ function RootNavigator() {
   // not the devotees-row fetch) — a brief blank frame here is preferable to
   // holding the splash screen up for an extra round trip.
   if (isLoading) {
-    return <View style={{ flex: 1, backgroundColor: colors.background }} />;
+    return <BlankScreen />;
   }
 
   return (
@@ -99,6 +115,13 @@ function RootNavigator() {
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />
       </Stack.Protected>
+      {/* Public form pages: open to everyone, signed in or not. */}
+      <Stack.Screen name="f/[slug]" options={{ title: "Form" }} />
     </Stack>
   );
+}
+
+function BlankScreen() {
+  const theme = useTheme();
+  return <View style={{ flex: 1, backgroundColor: theme.background }} />;
 }

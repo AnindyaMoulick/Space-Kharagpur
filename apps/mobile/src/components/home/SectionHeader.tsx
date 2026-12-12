@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link, type Href } from "expo-router";
 import { spacing, typography } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 
 /**
  * The row that opens every shelf on the home screen: display-serif title on
@@ -22,6 +22,7 @@ export function SectionHeader({
   onPress?: () => void;
   actionLabel?: string;
 }) {
+  const styles = useHomeStyles(makeStyles);
   const action = href ? (
     <Link href={href} asChild>
       <Pressable accessibilityRole="link" hitSlop={8}>
@@ -42,7 +43,8 @@ export function SectionHeader({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",

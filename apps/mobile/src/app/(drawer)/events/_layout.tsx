@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { useProfile } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 function HeaderIconButton({ href, label, glyph, filled }: { href: string; label: string; glyph: string; filled?: boolean }) {
   return (
@@ -32,15 +33,15 @@ function HeaderIconButton({ href, label, glyph, filled }: { href: string; label:
 // builder and the share screen push within "Events" rather than appearing
 // as drawer items of their own.
 export default function EventsLayout() {
+  const stackTheme = useStackTheme();
   const { isAdmin } = useProfile();
 
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.neutral[0] },
         headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
         headerRight: () => <HeaderIconButton href="/" label="Go to home" glyph="🏠" />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

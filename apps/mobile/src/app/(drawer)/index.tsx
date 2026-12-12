@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Link } from "expo-router";
+import Svg, { Circle, Path } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   formatDevoteeDisplayName,
   useFavoriteIds,
@@ -10,7 +12,7 @@ import {
   type Darshan,
 } from "@space-kharagpur/api";
 import { radii, spacing, typography } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import {
   ANNOUNCEMENTS,
   DARSHAN_STATUS,
@@ -49,6 +51,9 @@ export default function HomeScreen() {
   const { data: favoriteIds } = useFavoriteIds(devotee?.id);
   const toggleFavorite = useToggleFavorite(devotee?.id);
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const homeColors = useHomeColors();
+  const styles = useHomeStyles(makeStyles);
 
   const actions = QUICK_ACTIONS.filter((action) => !action.adminOnly || isAdmin);
   const contentWidth = width - SHELF_EDGE * 2;
@@ -76,14 +81,26 @@ export default function HomeScreen() {
       showsVerticalScrollIndicator={false}
     >
       {/* 1 — Sticky header. Paisley watermark behind the greeting, avatar right. */}
-      <View style={styles.header}>
-        <PaisleyOrnament corner="tl" size={110} opacity={0.12} color={homeColors.heading} />
+      {/* paddingTop clears the phone's status bar (clock, battery): the app
+          draws edge-to-edge, so without it the greeting sat under the clock. */}
+      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+        <PaisleyOrnament corner="tl" size={110} opacity={0.12} color={homeColors.headerText} />
         <View style={styles.headerText}>
           <Text style={styles.greeting}>Hare Krishna!</Text>
           <Text style={styles.name} numberOfLines={1}>
             {devotee ? formatDevoteeDisplayName(devotee) : "Devotee"}
           </Text>
         </View>
+        <Link href="/settings" asChild>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            hitSlop={8}
+            style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
+          >
+            <SettingsGlyph color={homeColors.headerText} />
+          </Pressable>
+        </Link>
         <Link href="/profile" asChild>
           <Pressable accessibilityRole="button" accessibilityLabel="Open your profile">
             {devotee?.avatar_url ? (
@@ -220,7 +237,18 @@ function InspirationCard({ inspiration, width }: { inspiration: Inspiration; wid
 
 const AVATAR_SIZE = 44;
 
-const styles = StyleSheet.create({
+/** Gear outline for the Settings button in the home header. */
+function SettingsGlyph({ color }: { color: string }) {
+  return (
+    <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={12} cy={12} r={3} />
+      <Path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </Svg>
+  );
+}
+
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: homeColors.background,
@@ -235,7 +263,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
-    backgroundColor: homeColors.background,
+    backgroundColor: homeColors.header,
     // The paisley is absolutely positioned inside this row, so it has to be
     // clipped here or it draws over the section below when the header
     // sticks.
@@ -250,11 +278,19 @@ const styles = StyleSheet.create({
     // above the name and the pair reads as one small block.
     fontSize: 11,
     lineHeight: 15,
-    color: homeColors.body,
+    color: homeColors.headerText,
   },
   name: {
     ...typography.greetingName,
-    color: homeColors.heading,
+    color: homeColors.headerText,
+  },
+  settingsButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: spacing.sm,
   },
   avatar: {
     width: AVATAR_SIZE,

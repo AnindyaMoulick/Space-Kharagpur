@@ -2,6 +2,7 @@ import { Link, Stack } from "expo-router";
 import { Pressable, Text } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 // Top-right shortcut back to the home dashboard — same pattern as
 // classes/_layout.tsx and (drawer)/_layout.tsx's HomeButton.
@@ -31,13 +32,13 @@ function HomeButton() {
 // child pushes within "Darshan" instead of leaking out as top-level drawer
 // items — same reason classes/ and seva/ have this.
 export default function DarshanLayout() {
+  const stackTheme = useStackTheme();
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.neutral[0] },
         headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
         headerRight: () => <HomeButton />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

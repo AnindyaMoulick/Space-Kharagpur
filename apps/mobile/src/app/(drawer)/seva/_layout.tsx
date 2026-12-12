@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { useProfile } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 function CreateServiceButton() {
   return (
@@ -55,15 +56,15 @@ function HomeButton() {
 // Drawer navigator only auto-collapses this for entries that declare a
 // nested layout, unlike Tabs.
 export default function SevaLayout() {
+  const stackTheme = useStackTheme();
   const { isAdmin } = useProfile();
 
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.neutral[0] },
         headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
         headerRight: () => <HomeButton />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

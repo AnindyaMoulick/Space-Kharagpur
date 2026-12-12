@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../client";
-import type { AppEvent, AppRole, EventForm, EventSummary, FormQuestion } from "../types";
+import type { AppEvent, AppRole, EventForm, EventSummary, FormQuestion, PublicForm, SubmitFormResult } from "../types";
 
 // Forms & Attendance: events, forms and the shared dropdown settings.
 // Same shape as queries/services.ts: keys, fetch-fn + useQuery hook,
@@ -299,4 +299,29 @@ export function useEventSummary(eventId: string | undefined) {
     },
     enabled: Boolean(eventId),
   });
+}
+
+// ---- Public form (no sign-in needed) --------------------------------------
+
+/** get_public_form(): null when the link's code doesn't exist. */
+export function usePublicForm(slug: string | undefined) {
+  return useQuery({
+    queryKey: ["public-form", slug ?? ""],
+    queryFn: async (): Promise<PublicForm | null> => {
+      const { data, error } = await supabase.rpc("get_public_form", { form_slug: slug as string });
+      if (error) throw error;
+      return data ?? null;
+    },
+    enabled: Boolean(slug),
+    // A form being filled in must not refetch and reset under the person.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** submit_form(): the database validates and blocks duplicates. */
+export async function submitPublicForm(slug: string, payload: Record<string, unknown>): Promise<SubmitFormResult> {
+  const { data, error } = await supabase.rpc("submit_form", { form_slug: slug, payload });
+  if (error) throw new Error(error.message);
+  return data;
 }

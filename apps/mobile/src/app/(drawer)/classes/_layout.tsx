@@ -2,6 +2,7 @@ import { Link, Stack } from "expo-router";
 import { Pressable, Text } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { colors, fontFamily, spacing, typography } from "@space-kharagpur/ui";
+import { useStackTheme } from "../../../theme/ThemeProvider";
 
 // Top-right shortcut back to the home dashboard, shown on every screen
 // in this stack.
@@ -46,13 +47,13 @@ const videoScreenOptions = {
 // "Classes" instead of leaking out as its own top-level drawer item — same
 // reason seva/ has this (see its _layout.tsx).
 export default function ClassesLayout() {
+  const stackTheme = useStackTheme();
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.neutral[0] },
         headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
         headerRight: () => <HomeButton />,
+        ...stackTheme,
       }}
     >
       <Stack.Screen

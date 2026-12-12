@@ -1,6 +1,6 @@
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { radii, shadows, spacing } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import { SocialGlyph } from "../icons/SocialGlyphs";
 import type { SocialLink } from "../../constants/home";
 
@@ -13,6 +13,8 @@ import type { SocialLink } from "../../constants/home";
  * opposite corners of the card with a gap the width of the screen between.
  */
 export function SocialRow({ links }: { links: readonly SocialLink[] }) {
+  const homeColors = useHomeColors();
+  const styles = useHomeStyles(makeStyles);
   return (
     <View style={styles.card}>
       {links.map((link) => (
@@ -30,7 +32,8 @@ export function SocialRow({ links }: { links: readonly SocialLink[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   card: {
     marginHorizontal: spacing.lg,
     backgroundColor: homeColors.surface,

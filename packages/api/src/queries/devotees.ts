@@ -158,7 +158,7 @@ export function useUpdateDevotee() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (
-      input: { id: string } & Partial<Pick<Devotee, "name" | "gender" | "age" | "avatar_url">>,
+      input: { id: string } & Partial<Pick<Devotee, "name" | "gender" | "age" | "avatar_url" | "theme">>,
     ) => {
       const { id, ...changes } = input;
       const { data, error } = await supabase

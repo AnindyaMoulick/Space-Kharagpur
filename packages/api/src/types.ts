@@ -35,6 +35,8 @@ export type Devotee = {
   is_admin: boolean;
   /** Forms & Attendance role on top of is_admin: scanner or viewer. */
   role: StaffRole | null;
+  /** Chosen app theme id (apps/mobile/src/theme/themes.ts); null = default. */
+  theme: string | null;
   /** Opt-in for the "new Darshan published" push. */
   darshan_notifications_enabled: boolean;
   /** Opt-in for the "new class on the channel" push. */

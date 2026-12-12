@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link, type Href } from "expo-router";
 import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import { BannerOrnaments } from "./PaisleyOrnament";
 
 /**
@@ -27,6 +27,7 @@ export function BannerCard({
   /** Overrides the standard bottom margin, in px. */
   gapBelow?: number;
 }) {
+  const styles = useHomeStyles(makeStyles);
   const wrapperStyle = [styles.wrapper, gapBelow !== undefined && { marginBottom: gapBelow }];
   const content = (
     <View style={styles.card}>
@@ -57,7 +58,8 @@ export function BannerCard({
   return <View style={wrapperStyle}>{content}</View>;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   wrapper: {
     paddingHorizontal: spacing.lg,
     // Sized so two banners stacked back to back (darshan status directly

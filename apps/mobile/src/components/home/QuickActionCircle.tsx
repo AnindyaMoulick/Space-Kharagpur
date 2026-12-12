@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link, type Href } from "expo-router";
 import { spacing, typography } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 
 const CIRCLE_SIZE = 72;
 
@@ -14,6 +14,7 @@ const CIRCLE_SIZE = 72;
  * the strip read as a set of unrelated buttons instead of one row.)
  */
 export function QuickActionCircle({ label, icon, href }: { label: string; icon: string; href: Href }) {
+  const styles = useHomeStyles(makeStyles);
   return (
     <Link href={href} asChild>
       <Pressable
@@ -32,7 +33,8 @@ export function QuickActionCircle({ label, icon, href }: { label: string; icon: 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   item: {
     width: CIRCLE_SIZE + spacing.md,
     alignItems: "center",

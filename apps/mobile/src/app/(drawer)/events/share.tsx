@@ -110,7 +110,6 @@ export default function ShareFormScreen() {
         <Button title="Download QR" onPress={() => withQrImage("save")} disabled={busy} variant="outline" />
       )}
       <Button title="Open the form" variant="outline" onPress={() => Linking.openURL(url)} />
-      <Hint>The public form page goes live in Phase 3. Until then this link won’t open.</Hint>
 
       <Button
         title={f.status === "open" ? "Close the form" : "Re-open the form"}

@@ -1,0 +1,457 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Stack, useLocalSearchParams } from "expo-router";
+import {
+  submitPublicForm,
+  usePublicForm,
+  type FormQuestion,
+  type PrasadChoice,
+  type PublicForm,
+  type SubmitFormResult,
+} from "@space-kharagpur/api";
+import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { KeyboardAwareScrollView } from "../../components/keyboard";
+import { Input } from "../../components/forms/ui";
+import { QrCode } from "../../components/forms/QrCode";
+import { formatDateTime } from "../../utils/dateTime";
+
+type AnswerValue = string | number | string[] | null;
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/**
+ * The public form page: what a form's link and QR open. Works without
+ * signing in (the database functions behind it are open to anyone but only
+ * accept valid answers to an open form). Mainly used in a phone browser.
+ */
+export default function PublicFormScreen() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const form = usePublicForm(slug);
+
+  if (form.isLoading) return <Message title="Loading…" />;
+  if (form.error) return <Message title="Couldn’t open this form" body="Check your internet connection and try again." />;
+  if (!form.data) return <Message title="Form not found" body="This link may be mistyped, or the form was removed." />;
+  if (!form.data.accepting) {
+    return (
+      <Message
+        title={form.data.title}
+        body="This form is no longer accepting responses."
+        footer={form.data.event ? form.data.event.name : undefined}
+      />
+    );
+  }
+  return <FormBody slug={slug} form={form.data} />;
+}
+
+function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
+  const isRegistration = form.kind === "registration";
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [rollNo, setRollNo] = useState("");
+  const [hall, setHall] = useState<string | null>(null);
+  const [year, setYear] = useState<string | null>(null);
+  const [position, setPosition] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [prasad, setPrasad] = useState<PrasadChoice | null>(null);
+  const [seva, setSeva] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
+  // Bots fill every field; people never see this one.
+  const [honeypot, setHoneypot] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [result, setResult] = useState<SubmitFormResult | null>(null);
+
+  if (result) return <Done form={form} result={result} />;
+
+  const setAnswer = (id: string, value: AnswerValue) => setAnswers((a) => ({ ...a, [id]: value }));
+
+  const validate = (): Record<string, string> => {
+    const next: Record<string, string> = {};
+    if (isRegistration) {
+      if (!name.trim()) next.name = "Please enter your name.";
+      if (!EMAIL_RE.test(email.trim())) next.email = "Please enter a valid email address.";
+    }
+    for (const q of form.questions) {
+      const v = answers[q.id];
+      const empty = v == null || v === "" || (Array.isArray(v) && v.length === 0);
+      if (q.required && empty) next[q.id] = "This question is required.";
+      if (!empty && q.type === "number" && !Number.isFinite(Number(v))) next[q.id] = "Please enter a number.";
+      if (!empty && q.type === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) next[q.id] = "Use YYYY-MM-DD.";
+    }
+    return next;
+  };
+
+  const handleSubmit = async () => {
+    const found = validate();
+    setErrors(found);
+    setSubmitError(null);
+    if (Object.keys(found).length > 0) {
+      setSubmitError("Please fix the highlighted answers.");
+      return;
+    }
+    if (honeypot) return;
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        roll_no: rollNo.trim(),
+        hall,
+        year,
+        position,
+        category,
+        prasad,
+        seva_type_ids: seva,
+        answers: form.questions.map((q) => ({
+          id: q.id,
+          label: q.label,
+          value: q.type === "number" && answers[q.id] != null && answers[q.id] !== "" ? Number(answers[q.id]) : (answers[q.id] ?? null),
+        })),
+      };
+      setResult(await submitPublicForm(slug, payload));
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <KeyboardAwareScrollView style={styles.screen} contentContainerStyle={styles.content} bottomOffset={80}>
+      <Stack.Screen options={{ title: form.title }} />
+      <View style={styles.page}>
+        <Header form={form} />
+
+        {isRegistration ? (
+          <View style={styles.card}>
+            <Field label="Name" required error={errors.name}>
+              <Input value={name} onChangeText={setName} autoComplete="name" textContentType="name" />
+            </Field>
+            <Field label="Email" required error={errors.email} hint="Your entry pass is sent here.">
+              <Input
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                autoComplete="email"
+                textContentType="emailAddress"
+              />
+            </Field>
+            <Field label="Phone">
+              <Input value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+            </Field>
+            <Field label="Roll number">
+              <Input value={rollNo} onChangeText={setRollNo} autoCapitalize="characters" autoCorrect={false} />
+            </Field>
+            <ChoiceField label="Position" options={form.positions} value={position} onChange={setPosition} />
+            <ChoiceField label="Hall" options={form.halls} value={hall} onChange={setHall} />
+            <ChoiceField label="Year" options={form.years} value={year} onChange={setYear} />
+            <ChoiceField label="Category" options={form.categories} value={category} onChange={setCategory} />
+            {form.ask_prasad ? (
+              <Field label="Prasad">
+                <Chips
+                  options={["Normal prasad", "Phalahar (Ekadashi)"]}
+                  selected={prasad === "normal" ? ["Normal prasad"] : prasad === "phalahar" ? ["Phalahar (Ekadashi)"] : []}
+                  onToggle={(o) => setPrasad(o === "Normal prasad" ? (prasad === "normal" ? null : "normal") : prasad === "phalahar" ? null : "phalahar")}
+                />
+              </Field>
+            ) : null}
+            {form.ask_seva && form.seva_options.length > 0 ? (
+              <Field label="Would you like to help with seva?" hint="Choose any you can do. Admins will confirm.">
+                <Chips
+                  options={form.seva_options.map((s) => s.name)}
+                  selected={form.seva_options.filter((s) => seva.includes(s.id)).map((s) => s.name)}
+                  onToggle={(label) => {
+                    const id = form.seva_options.find((s) => s.name === label)?.id;
+                    if (!id) return;
+                    setSeva((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+                  }}
+                />
+              </Field>
+            ) : null}
+          </View>
+        ) : null}
+
+        {form.questions.length > 0 ? (
+          <View style={styles.card}>
+            {form.questions.map((q) => (
+              <QuestionField key={q.id} question={q} value={answers[q.id] ?? null} onChange={(v) => setAnswer(q.id, v)} error={errors[q.id]} />
+            ))}
+          </View>
+        ) : null}
+
+        <View style={styles.honeypot} aria-hidden>
+          <Input value={honeypot} onChangeText={setHoneypot} tabIndex={-1} autoComplete="off" />
+        </View>
+
+        {submitError ? <Text style={styles.submitError}>{submitError}</Text> : null}
+        <Pressable
+          onPress={handleSubmit}
+          disabled={submitting}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.submit, (pressed || submitting) && { opacity: 0.7 }]}
+        >
+          <Text style={styles.submitText}>{submitting ? "Submitting…" : "Submit"}</Text>
+        </Pressable>
+        <Text style={styles.footer}>Space Kharagpur · IIT Kharagpur ISKCON community</Text>
+      </View>
+    </KeyboardAwareScrollView>
+  );
+}
+
+function Header({ form }: { form: PublicForm }) {
+  return (
+    <View style={[styles.card, styles.headerCard]}>
+      <Text style={styles.title}>{form.title}</Text>
+      {form.event ? (
+        <Text style={styles.eventLine}>
+          {form.event.name} · {formatDateTime(form.event.starts_at)}
+          {form.event.venue ? ` · ${form.event.venue}` : ""}
+        </Text>
+      ) : null}
+      {form.description ? <Text style={styles.description}>{form.description}</Text> : null}
+      {form.deadline ? <Text style={styles.deadline}>Closes {formatDateTime(form.deadline)}</Text> : null}
+      <Text style={styles.requiredNote}>* Required</Text>
+    </View>
+  );
+}
+
+function Field({
+  label,
+  required,
+  hint,
+  error,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  hint?: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>
+        {label}
+        {required ? <Text style={styles.star}> *</Text> : null}
+      </Text>
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {children}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+    </View>
+  );
+}
+
+function ChoiceField({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <Field label={label}>
+      <Chips options={options} selected={value ? [value] : []} onToggle={(o) => onChange(value === o ? null : o)} />
+    </Field>
+  );
+}
+
+function Chips({ options, selected, onToggle }: { options: string[]; selected: string[]; onToggle: (o: string) => void }) {
+  return (
+    <View style={styles.chips}>
+      {options.map((o) => {
+        const on = selected.includes(o);
+        return (
+          <Pressable
+            key={o}
+            onPress={() => onToggle(o)}
+            style={[styles.chip, on && styles.chipOn]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+          >
+            <Text style={[styles.chipText, on && styles.chipTextOn]}>{o}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function QuestionField({
+  question: q,
+  value,
+  onChange,
+  error,
+}: {
+  question: FormQuestion;
+  value: AnswerValue;
+  onChange: (v: AnswerValue) => void;
+  error?: string;
+}) {
+  const options = q.options ?? [];
+  let control: React.ReactNode;
+  switch (q.type) {
+    case "long_text":
+      control = <Input value={(value as string) ?? ""} onChangeText={onChange} multiline />;
+      break;
+    case "number":
+      control = <Input value={value == null ? "" : String(value)} onChangeText={onChange} keyboardType="decimal-pad" />;
+      break;
+    case "date":
+      control = <Input value={(value as string) ?? ""} onChangeText={onChange} placeholder="YYYY-MM-DD" autoCapitalize="none" />;
+      break;
+    case "single_choice":
+    case "dropdown":
+      control = <Chips options={options} selected={value ? [String(value)] : []} onToggle={(o) => onChange(value === o ? null : o)} />;
+      break;
+    case "multi_choice": {
+      const list = Array.isArray(value) ? value : [];
+      control = (
+        <Chips
+          options={options}
+          selected={list}
+          onToggle={(o) => onChange(list.includes(o) ? list.filter((x) => x !== o) : [...list, o])}
+        />
+      );
+      break;
+    }
+    case "rating":
+      control = (
+        <View style={styles.rating}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <Pressable
+              key={n}
+              onPress={() => onChange(value === n ? null : n)}
+              accessibilityRole="button"
+              accessibilityLabel={`${n} out of 5`}
+              style={styles.star5}
+            >
+              <Text style={[styles.starText, typeof value === "number" && n <= value && styles.starOn]}>★</Text>
+            </Pressable>
+          ))}
+        </View>
+      );
+      break;
+    default:
+      control = <Input value={(value as string) ?? ""} onChangeText={onChange} />;
+  }
+  return (
+    <Field label={q.label} required={q.required} error={error}>
+      {control}
+    </Field>
+  );
+}
+
+function Done({ form, result }: { form: PublicForm; result: SubmitFormResult }) {
+  if (form.kind === "feedback") {
+    return <Message title="Thank you!" body="Your feedback has been recorded. Hare Krishna!" />;
+  }
+  if (result.result === "duplicate") {
+    // Don't show the existing pass here: anyone could type someone else's
+    // email. The pass goes only to the email already on file (Phase 4).
+    return (
+      <Message
+        title="You’re already registered"
+        body="This email or roll number has already registered for this form. Your entry pass will be sent again to the email you registered with."
+        footer={form.event?.name}
+      />
+    );
+  }
+  return (
+    <KeyboardAwareScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.page}>
+        <View style={[styles.card, styles.doneCard]}>
+          <Text style={styles.title}>Hare Krishna, {result.name}!</Text>
+          <Text style={styles.description}>You’re registered{form.event ? ` for ${form.event.name}` : ""}.</Text>
+          {result.code ? (
+            <>
+              <View style={styles.pass}>
+                <QrCode value={`SSF:REG:${result.code}`} size={220} />
+              </View>
+              <Text style={styles.code}>Pass code: {result.code}</Text>
+              <Text style={styles.hint}>
+                Show this QR at the entrance. Take a screenshot now — it will also be emailed to you.
+              </Text>
+            </>
+          ) : null}
+        </View>
+      </View>
+    </KeyboardAwareScrollView>
+  );
+}
+
+function Message({ title, body, footer }: { title: string; body?: string; footer?: string }) {
+  return (
+    <View style={[styles.screen, styles.center]}>
+      <View style={[styles.card, styles.page, { alignItems: "center" }]}>
+        <Text style={[styles.title, { textAlign: "center" }]}>{title}</Text>
+        {body ? <Text style={[styles.description, { textAlign: "center" }]}>{body}</Text> : null}
+        {footer ? <Text style={styles.eventLine}>{footer}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  center: { alignItems: "center", justifyContent: "center", padding: spacing.lg },
+  content: { padding: spacing.lg, alignItems: "center", paddingBottom: spacing.huge },
+  page: { width: "100%", maxWidth: 640, gap: spacing.md },
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.neutral[200],
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  headerCard: { borderTopWidth: 6, borderTopColor: colors.saffron[500], gap: spacing.xs },
+  doneCard: { alignItems: "center", gap: spacing.sm },
+  title: { ...typography.h2, color: colors.text },
+  eventLine: { ...typography.bodyMedium, color: colors.saffron[700] },
+  description: { ...typography.body, color: colors.neutral[700] },
+  deadline: { ...typography.caption, color: colors.neutral[600] },
+  requiredNote: { ...typography.caption, color: colors.semantic.danger, marginTop: spacing.xs },
+  field: { gap: spacing.xs },
+  label: { ...typography.bodyMedium, color: colors.text },
+  star: { color: colors.semantic.danger },
+  hint: { ...typography.caption, color: colors.neutral[600] },
+  error: { ...typography.caption, color: colors.semantic.danger },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    borderColor: colors.neutral[300],
+    backgroundColor: colors.neutral[0],
+  },
+  chipOn: { backgroundColor: colors.saffron[500], borderColor: colors.saffron[500] },
+  chipText: { ...typography.body, color: colors.neutral[700] },
+  chipTextOn: { color: colors.neutral[0] },
+  rating: { flexDirection: "row", gap: spacing.xs },
+  star5: { padding: 2 },
+  starText: { fontSize: 34, color: colors.neutral[300] },
+  starOn: { color: "#F5B301" },
+  honeypot: { position: "absolute", left: -10000, width: 1, height: 1, opacity: 0 },
+  submitError: { ...typography.body, color: colors.semantic.danger, textAlign: "center" },
+  submit: {
+    backgroundColor: colors.saffron[500],
+    borderRadius: radii.md,
+    paddingVertical: spacing.md,
+    alignItems: "center",
+  },
+  submitText: { ...typography.bodyMedium, color: colors.neutral[0], fontSize: 17 },
+  footer: { ...typography.caption, color: colors.neutral[500], textAlign: "center", marginTop: spacing.sm },
+  pass: { padding: spacing.sm, backgroundColor: colors.neutral[0], borderRadius: radii.md, marginTop: spacing.sm },
+  code: { ...typography.bodyMedium, color: colors.text, letterSpacing: 1 },
+});

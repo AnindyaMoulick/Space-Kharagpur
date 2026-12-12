@@ -1,6 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, G, Path } from "react-native-svg";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeColors } from "../../constants/homeTheme";
 
 export type OrnamentCorner = "tl" | "tr" | "bl" | "br";
 
@@ -21,7 +21,7 @@ export type OrnamentCorner = "tl" | "tr" | "bl" | "br";
 export function PaisleyOrnament({
   corner = "tl",
   size = 96,
-  color = homeColors.accent,
+  color: colorProp,
   opacity = 0.15,
   style,
 }: {
@@ -32,6 +32,8 @@ export function PaisleyOrnament({
   opacity?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const homeColors = useHomeColors();
+  const color = colorProp ?? homeColors.accent;
   // The base drawing points into the top-left corner; the other three are
   // that same drawing mirrored on one or both axes.
   const flipX = corner === "tr" || corner === "br" ? -1 : 1;

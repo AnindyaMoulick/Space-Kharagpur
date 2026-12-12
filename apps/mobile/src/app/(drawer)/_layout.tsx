@@ -5,6 +5,7 @@ import { Link } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useProfile } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { useTheme } from "../../theme/ThemeProvider";
 
 // Top-right shortcut back to the home dashboard, shown on every drawer
 // screen except the home screen itself.
@@ -34,10 +35,11 @@ function HomeButton() {
 // "left hand side expandable panel" that lets a devotee jump between
 // sections without going back to the home dashboard.
 function DrawerContent(props: DrawerContentComponentProps) {
+  const theme = useTheme();
   return (
     <DrawerContentScrollView {...props}>
       <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
-        <Text style={{ ...typography.h3, color: colors.text }}>Space Kharagpur</Text>
+        <Text style={{ ...typography.h3, color: theme.text }}>Space Kharagpur</Text>
       </View>
       <DrawerItemList {...props} />
     </DrawerContentScrollView>
@@ -51,16 +53,19 @@ export default function DrawerLayout() {
 }
 
 function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
+  const theme = useTheme();
   return (
     <Drawer
       drawerContent={DrawerContent}
       screenOptions={{
-        headerStyle: { backgroundColor: colors.neutral[0] },
-        headerTitleStyle: { ...typography.h3, color: colors.text },
-        headerTintColor: colors.text,
-        drawerActiveTintColor: colors.saffron[700],
-        drawerActiveBackgroundColor: colors.saffron[50],
-        drawerInactiveTintColor: colors.neutral[600],
+        headerStyle: { backgroundColor: theme.header },
+        headerTitleStyle: { ...typography.h3, color: theme.headerText },
+        headerTintColor: theme.headerText,
+        sceneStyle: { backgroundColor: theme.background },
+        drawerStyle: { backgroundColor: theme.surface },
+        drawerActiveTintColor: theme.accent,
+        drawerActiveBackgroundColor: theme.accentSoft,
+        drawerInactiveTintColor: theme.textSecondary,
         drawerLabelStyle: { ...typography.bodyMedium },
       }}
     >
@@ -123,6 +128,15 @@ function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
           drawerLabel: "Events & Forms",
           headerShown: false,
           drawerItemStyle: isAdmin ? undefined : { display: "none" },
+        }}
+      />
+      {/* Opened from the gear on the home header only, so not listed here. */}
+      <Drawer.Screen
+        name="settings"
+        options={{
+          title: "Settings",
+          headerRight: () => <HomeButton />,
+          drawerItemStyle: { display: "none" },
         }}
       />
       <Drawer.Screen

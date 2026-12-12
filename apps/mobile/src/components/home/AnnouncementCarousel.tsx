@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { Linking } from "react-native";
 import { radii, shadows, spacing } from "@space-kharagpur/ui";
-import { homeColors } from "../../constants/homeTheme";
+import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import type { Announcement } from "../../constants/home";
 
 /** Poster proportions — taller than a banner, shorter than a portrait card. */
@@ -25,6 +25,7 @@ const ASPECT = 16 / 9;
  * stop — unlike the shelves below, which deliberately peek the next card.
  */
 export function AnnouncementCarousel({ items }: { items: readonly Announcement[] }) {
+  const styles = useHomeStyles(makeStyles);
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
 
@@ -74,7 +75,8 @@ export function AnnouncementCarousel({ items }: { items: readonly Announcement[]
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (homeColors: HomeColors) =>
+  StyleSheet.create({
   wrapper: {
     marginBottom: spacing.xl,
   },
