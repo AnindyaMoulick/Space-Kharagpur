@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { Image } from "expo-image";
 import Animated, {
   Easing,
   FadeIn,
@@ -17,109 +16,51 @@ import Animated, {
 import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import { fontFamily } from "@space-kharagpur/ui";
 
-/**
- * Must match app.json → expo-splash-screen → backgroundColor: the average
- * colour of icon.png, so the native splash (a plain colour, see below)
- * blends into stage 1 instead of flashing a different orange.
- */
-const SPLASH_BACKGROUND = "#CE7B42";
-
 const GOLD = "#F3C969";
 const GOLD_SOFT = "#FFE6A8";
+/** Must match app.json → expo-splash-screen → backgroundColor, so the native splash blends in. */
 const MAROON = "#4A0F0B";
 
-/** Stage 1: the framed logo, from launch to 1.5 s. */
-const LOGO_MS = 1500;
-/** Stage 2: the welcome text alone, 1.5 s to 4.0 s. */
+/** How long the welcome screen stays before fading to the home page. */
 const WELCOME_MS = 2500;
-const CROSSFADE_MS = 300;
+/** Small pause before the first element animates in. */
+const CROSSFADE_MS = 150;
 const FADE_OUT_MS = 400;
 
 /**
- * Launch sequence, shown once per cold start right after the native splash:
+ * Launch screen, shown once per cold start right after the native splash:
+ * "WELCOME TO SPACE Kharagpur" in gold on deep maroon over a slowly turning
+ * mandala, for 2.5 s, then it fades away to the home page, which has been
+ * loading underneath the whole time.
  *
- *   1. 0–1.5 s   the whole temple artwork, framed in a gold double border
- *                with corner jewels, on a warm glow; status bar hidden
- *   2. 1.5–4.0 s "WELCOME TO SPACE Kharagpur" alone, gold on deep maroon,
- *                over a slowly turning mandala
- *   3. 4.0 s     fades away to the home page, which has been loading
- *                underneath the whole time
- *
- * The native splash can't show a full-screen picture on Android 12+ (only a
- * small centred icon), so it is configured with a transparent icon on the
- * artwork's average colour: the person sees that colour for a moment, then
- * stage 1, with no small circle in between.
+ * The native splash is a plain maroon with no icon (app.json), so it runs
+ * straight into this screen.
  */
 export function WelcomeOverlay() {
-  const [stage, setStage] = useState<"logo" | "welcome" | "done">("logo");
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
-    const toWelcome = setTimeout(() => setStage("welcome"), LOGO_MS);
-    const toHome = setTimeout(() => setStage("done"), LOGO_MS + WELCOME_MS);
-    return () => {
-      clearTimeout(toWelcome);
-      clearTimeout(toHome);
-    };
+    const timer = setTimeout(() => setVisible(false), WELCOME_MS);
+    return () => clearTimeout(timer);
   }, []);
 
-  if (stage === "done") {
+  if (!visible) {
     return null;
   }
 
   return (
     <Animated.View
       exiting={FadeOut.duration(FADE_OUT_MS)}
-      style={[styles.overlay, { backgroundColor: stage === "logo" ? SPLASH_BACKGROUND : MAROON }]}
+      style={[styles.overlay, { backgroundColor: MAROON }]}
       accessibilityRole="header"
       accessibilityLabel="Welcome to SPACE Kharagpur"
     >
       {/* Mounted last, so it wins over the app's own status bar while shown. */}
       <StatusBar hidden style="light" />
-      {stage === "logo" ? <LogoStage /> : <WelcomeStage />}
+      <WelcomeStage />
     </Animated.View>
   );
 }
-
-// ---- Stage 1 ----------------------------------------------------------------
-
-function LogoStage() {
-  const { width, height } = useWindowDimensions();
-  // The whole square artwork fits with room around it on any phone.
-  const frame = Math.min(width * 0.78, height * 0.48);
-
-  return (
-    <Animated.View exiting={FadeOut.duration(CROSSFADE_MS)} style={[StyleSheet.absoluteFill, styles.center]}>
-      <Glow from="#EE9A45" to="#8E2E1C" />
-      <Animated.View entering={ZoomIn.duration(500).easing(Easing.out(Easing.cubic))}>
-        <View style={[styles.outerFrame, { width: frame, height: frame }]}>
-          <View style={styles.innerFrame}>
-            <Image
-              source={require("../../assets/images/icon.png")}
-              style={StyleSheet.absoluteFill}
-              contentFit="contain"
-              transition={0}
-            />
-          </View>
-        </View>
-        {/* Corner jewels sit on the outer border. */}
-        <Jewel style={{ top: -9, left: -9 }} />
-        <Jewel style={{ top: -9, right: -9 }} />
-        <Jewel style={{ bottom: -9, left: -9 }} />
-        <Jewel style={{ bottom: -9, right: -9 }} />
-      </Animated.View>
-    </Animated.View>
-  );
-}
-
-function Jewel({ style }: { style: object }) {
-  return (
-    <View style={[styles.jewel, style]}>
-      <View style={styles.jewelCore} />
-    </View>
-  );
-}
-
-// ---- Stage 2 ----------------------------------------------------------------
 
 function WelcomeStage() {
   const { width, height } = useWindowDimensions();
@@ -134,7 +75,7 @@ function WelcomeStage() {
 
   return (
     <Animated.View
-      entering={FadeIn.delay(CROSSFADE_MS).duration(400)}
+      entering={FadeIn.duration(300)}
       style={[StyleSheet.absoluteFill, styles.center]}
     >
       <Glow from="#8A2416" to={MAROON} />
@@ -240,40 +181,6 @@ const styles = StyleSheet.create({
   },
   center: { alignItems: "center", justifyContent: "center" },
 
-  // Stage 1
-  outerFrame: {
-    padding: 10,
-    borderRadius: 30,
-    borderWidth: 2.5,
-    borderColor: GOLD,
-    backgroundColor: "rgba(74, 15, 11, 0.35)",
-    shadowColor: "#FFD27A",
-    shadowOpacity: 0.55,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 16,
-  },
-  innerFrame: {
-    flex: 1,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: GOLD_SOFT,
-    overflow: "hidden",
-  },
-  jewel: {
-    position: "absolute",
-    width: 18,
-    height: 18,
-    transform: [{ rotate: "45deg" }],
-    backgroundColor: GOLD,
-    borderWidth: 1.5,
-    borderColor: GOLD_SOFT,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  jewelCore: { width: 6, height: 6, backgroundColor: "#B5341F" },
-
-  // Stage 2
   mandala: { position: "absolute" },
   message: { alignItems: "center", paddingHorizontal: 24 },
   welcomeRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18 },
