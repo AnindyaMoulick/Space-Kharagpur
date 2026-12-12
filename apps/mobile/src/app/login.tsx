@@ -73,7 +73,7 @@ export default function LoginScreen() {
       <KeyboardAwareScrollView ref={scrollRef} bottomOffset={96} contentContainerStyle={styles.content}>
         <Text style={styles.title}>Space Kharagpur</Text>
         <Text style={styles.subtitle}>
-          Seva sign-ups, classes, yatras, and announcements for the IIT Kharagpur ISKCON community.
+          Simple living, high thinking — your gateway to Krishna consciousness at Kharagpur
         </Text>
 
         <Pressable
@@ -230,10 +230,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   subtitle: {
-    ...typography.body,
+    // Lora (the app's verse face) reads softer than the Inter body text and
+    // pairs with the Cormorant title above it.
+    ...typography.verse,
+    fontSize: 16,
+    lineHeight: 26,
+    letterSpacing: 0.2,
     color: colors.neutral[600],
     textAlign: "center",
-    marginBottom: spacing.lg,
+    // Narrow measure so the line breaks into two balanced lines.
+    maxWidth: 300,
+    alignSelf: "center",
+    paddingHorizontal: spacing.sm,
+    marginTop: spacing.xs,
+    marginBottom: spacing.xl,
   },
   button: {
     backgroundColor: colors.saffron[500],

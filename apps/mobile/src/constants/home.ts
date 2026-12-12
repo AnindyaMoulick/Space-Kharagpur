@@ -31,6 +31,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: "contact-admin", label: "Contact", href: "/contact-admin", icon: "✉️", color: "877665" },
   { key: "profile", label: "Profile", href: "/profile", icon: "👤", color: "655749" },
   { key: "approvals", label: "Approvals", href: "/approvals", icon: "✅", color: "4F2B0D", adminOnly: true },
+  { key: "events", label: "Events", href: "/events", icon: "📋", color: "4F2B0D", adminOnly: true },
 ];
 
 export interface Inspiration {

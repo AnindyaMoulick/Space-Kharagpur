@@ -26,7 +26,9 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     // React Native: everyone was signed out on every cold start, and the
     // PKCE code verifier was lost if Android killed the app while the
     // Google browser tab was open (exchangeCodeForSession then fails).
-    storage: AsyncStorage,
+    // On web supabase-js uses localStorage itself, and AsyncStorage's web
+    // shim touches `window`, which crashes the static (server-side) render.
+    storage: Platform.OS === "web" ? undefined : AsyncStorage,
     // React Native has no URL bar to read a session from.
     detectSessionInUrl: false,
     persistSession: true,

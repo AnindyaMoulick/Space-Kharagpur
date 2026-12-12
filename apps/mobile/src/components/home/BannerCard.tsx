@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link, type Href } from "expo-router";
-import { colors, radii, shadows, spacing, typography } from "@space-kharagpur/ui";
+import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 import { BannerOrnaments } from "./PaisleyOrnament";
 
 /**
@@ -68,30 +69,32 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: homeColors.surface,
     borderRadius: radii.lg,
     paddingVertical: spacing.xl,
     paddingHorizontal: spacing.lg,
     alignItems: "center",
     // Required, or the corner paisley draws past the rounded corners.
     overflow: "hidden",
+    borderWidth: 1,
+    borderColor: homeColors.border,
     ...shadows.card,
   },
   title: {
     ...typography.bannerTitle,
-    color: colors.primary,
+    color: homeColors.heading,
     textAlign: "center",
   },
   pill: {
     marginTop: spacing.md,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: homeColors.surfaceIce,
     borderRadius: radii.full,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
   pillText: {
     ...typography.caption,
-    color: colors.textBody,
+    color: homeColors.body,
     textAlign: "center",
   },
 });

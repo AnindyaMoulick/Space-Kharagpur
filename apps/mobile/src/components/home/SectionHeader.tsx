@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link, type Href } from "expo-router";
-import { colors, spacing, typography } from "@space-kharagpur/ui";
+import { spacing, typography } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 
 /**
  * The row that opens every shelf on the home screen: display-serif title on
@@ -51,12 +52,13 @@ const styles = StyleSheet.create({
   },
   title: {
     ...typography.sectionHeader,
-    color: colors.primary,
+    color: homeColors.heading,
     flex: 1,
   },
   action: {
     ...typography.label,
     fontSize: 13,
-    color: colors.goldLink,
+    color: homeColors.heading,
+    textDecorationLine: "underline",
   },
 });

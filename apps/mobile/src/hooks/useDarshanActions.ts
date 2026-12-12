@@ -4,11 +4,11 @@ import { Platform } from "react-native";
 // hook uses. See AGENTS.md: Expo APIs move fast, verify against the
 // installed SDK's docs rather than assuming an older tutorial still applies.
 import * as FileSystem from "expo-file-system/legacy";
-import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { getDarshanImageSource, type Darshan } from "@space-kharagpur/api";
 import { setWallpaper } from "expo-wallpaper";
 import { APP_SHARE_LINK } from "../constants/darshan";
+import { saveImageToGallery } from "../utils/mediaLibrary";
 import { useToast } from "./useToast";
 
 /** Downloads (once — cached by darshan id) the full-size image to local storage, needed for save/share/wallpaper, all of which require a local file:// URI rather than a remote URL. */
@@ -36,14 +36,9 @@ export function useDarshanActions() {
   async function saveToGallery(darshan: Darshan) {
     if (Platform.OS === "web") return;
     try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status !== "granted") {
-        toast.show("Permission needed to save photos");
-        return;
-      }
       const localUri = await getLocalUri(darshan);
-      await MediaLibrary.saveToLibraryAsync(localUri);
-      toast.show("Saved to your gallery");
+      const saved = await saveImageToGallery(localUri);
+      toast.show(saved ? "Saved to your gallery" : "Permission needed to save photos");
     } catch {
       toast.show("Couldn't save — try again");
     }

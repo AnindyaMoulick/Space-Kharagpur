@@ -33,6 +33,8 @@ export type Devotee = {
   age: number | null;
   avatar_url: string | null;
   is_admin: boolean;
+  /** Forms & Attendance role on top of is_admin: scanner or viewer. */
+  role: StaffRole | null;
   /** Opt-in for the "new Darshan published" push. */
   darshan_notifications_enabled: boolean;
   /** Opt-in for the "new class on the channel" push. */
@@ -392,6 +394,168 @@ export type AdminMessage = {
   created_at: string;
 };
 
+// ---------------------------------------------------------------------------
+// Forms & Attendance (supabase/migrations/2026-12-12-forms-and-attendance.sql)
+// ---------------------------------------------------------------------------
+
+export type StaffRole = "scanner" | "viewer";
+/** What app_role() returns: admins come from devotees.is_admin. */
+export type AppRole = "admin" | StaffRole;
+export type EventStatus = "draft" | "published" | "canceled" | "completed";
+export type EventLocationType = "physical" | "virtual" | "hybrid";
+export type FormKind = "registration" | "feedback";
+export type FormStatus = "open" | "closed";
+export type QuestionType =
+  | "short_text"
+  | "long_text"
+  | "single_choice"
+  | "multi_choice"
+  | "dropdown"
+  | "number"
+  | "date"
+  | "rating";
+export type PrasadChoice = "normal" | "phalahar";
+export type RegistrationStatus = "valid" | "duplicate";
+export type CheckInType = "event" | "prasad";
+export type EventVolunteerStatus = "pending" | "approved" | "assigned";
+
+export type AppEvent = {
+  id: string;
+  name: string;
+  description: string | null;
+  location_type: EventLocationType;
+  venue: string | null;
+  starts_at: string;
+  ends_at: string;
+  capacity: number | null;
+  reg_charge: number;
+  status: EventStatus;
+  is_hidden: boolean;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type FormQuestion = {
+  id: string;
+  type: QuestionType;
+  label: string;
+  required: boolean;
+  /** Choice, dropdown and multi-choice questions only. */
+  options?: string[];
+};
+
+export type EventForm = {
+  id: string;
+  slug: string;
+  event_id: string | null;
+  kind: FormKind;
+  title: string;
+  description: string | null;
+  questions: FormQuestion[];
+  source_form_id: string | null;
+  status: FormStatus;
+  deadline: string | null;
+  ask_seva: boolean;
+  ask_prasad: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FormAnswer = { id: string; label: string; value: string | number | string[] | null };
+
+export type Registration = {
+  id: string;
+  code: string;
+  form_id: string;
+  event_id: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  roll_no: string | null;
+  hall: string | null;
+  year: string | null;
+  position: string | null;
+  category: string | null;
+  prasad: PrasadChoice | null;
+  seva_type_ids: string[];
+  answers: FormAnswer[];
+  status: RegistrationStatus;
+  duplicate_of: string | null;
+  submitted_at: string;
+};
+
+export type CheckIn = {
+  id: string;
+  registration_id: string;
+  event_id: string | null;
+  type: CheckInType;
+  scanned_by: string | null;
+  scanned_at: string;
+};
+
+export type SevaType = { id: string; name: string; active: boolean; sort_order: number; created_at: string };
+export type EventSeva = { event_id: string; seva_type_id: string; people_needed: number };
+export type EventVolunteer = {
+  id: string;
+  registration_id: string;
+  event_id: string | null;
+  seva_type_id: string;
+  status: EventVolunteerStatus;
+  created_at: string;
+};
+export type AppSetting = { key: string; value: unknown; updated_by: string | null; updated_at: string };
+export type FeedbackResponse = {
+  id: string;
+  form_id: string;
+  event_id: string | null;
+  answers: FormAnswer[];
+  submitted_at: string;
+};
+
+/** get_public_form(): everything the public form page needs. */
+export type PublicForm = {
+  slug: string;
+  kind: FormKind;
+  title: string;
+  description: string | null;
+  questions: FormQuestion[];
+  ask_seva: boolean;
+  ask_prasad: boolean;
+  deadline: string | null;
+  accepting: boolean;
+  event: { name: string; venue: string | null; starts_at: string; ends_at: string } | null;
+  seva_options: { id: string; name: string }[];
+  halls: string[];
+  years: string[];
+  positions: string[];
+  categories: string[];
+};
+
+export type SubmitFormResult =
+  | { result: "created" | "duplicate"; code: string; name: string }
+  | { result: "created"; code?: undefined; name?: undefined };
+
+export type CheckInResult = {
+  result: "checked_in" | "already" | "invalid" | "form_link" | "not_allowed" | "wrong_event";
+  name?: string;
+  event?: string;
+  prasad?: PrasadChoice | null;
+  scanned_at?: string;
+};
+
+export type EventSummary = {
+  registrations: number;
+  duplicates: number;
+  by_position: Record<string, number>;
+  by_category: Record<string, number>;
+  by_prasad: Record<string, number>;
+  checked_in: number;
+  prasad_served: number;
+  checked_in_by_position: Record<string, number>;
+  feedback: number;
+};
+
 // Every Table entry needs `Relationships` and the schema needs `Views`/
 // `Functions` for it to structurally satisfy supabase-js's GenericSchema —
 // without these it silently falls back to `never` row/insert/update types.
@@ -455,6 +619,18 @@ export interface Database {
         AdminMessage,
         Partial<AdminMessage> & { devotee_id: string; sender_id: string; message: string }
       >;
+      events: Table<AppEvent, Partial<AppEvent> & { name: string; starts_at: string; ends_at: string }>;
+      forms: Table<EventForm, Partial<EventForm> & { title: string }>;
+      registrations: Table<Registration, Partial<Registration> & { code: string; form_id: string; name: string; email: string }>;
+      check_ins: Table<CheckIn, Partial<CheckIn> & { registration_id: string; type: CheckInType }>;
+      seva_types: Table<SevaType, Partial<SevaType> & { name: string }>;
+      event_seva: Table<EventSeva, EventSeva>;
+      event_volunteers: Table<
+        EventVolunteer,
+        Partial<EventVolunteer> & { registration_id: string; seva_type_id: string }
+      >;
+      app_settings: Table<AppSetting, Partial<AppSetting> & { key: string; value: unknown }>;
+      feedback_responses: Table<FeedbackResponse, Partial<FeedbackResponse> & { form_id: string }>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -490,6 +666,11 @@ export interface Database {
         Args: { q: string };
         Returns: SchoolClass[];
       };
+      app_role: { Args: Record<string, never>; Returns: AppRole | null };
+      get_public_form: { Args: { form_slug: string }; Returns: PublicForm | null };
+      submit_form: { Args: { form_slug: string; payload: Record<string, unknown> }; Returns: SubmitFormResult };
+      check_in: { Args: { scanned: string; scan_type: CheckInType; for_event?: string | null }; Returns: CheckInResult };
+      event_summary: { Args: { for_event: string }; Returns: EventSummary };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

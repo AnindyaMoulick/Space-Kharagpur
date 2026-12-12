@@ -17,3 +17,4 @@ export * from "./queries/yatras";
 export * from "./queries/auth";
 export * from "./queries/devotees";
 export * from "./queries/adminMessages";
+export * from "./queries/events";

@@ -1,6 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, G, Path } from "react-native-svg";
-import { colors } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 
 export type OrnamentCorner = "tl" | "tr" | "bl" | "br";
 
@@ -21,7 +21,7 @@ export type OrnamentCorner = "tl" | "tr" | "bl" | "br";
 export function PaisleyOrnament({
   corner = "tl",
   size = 96,
-  color = colors.accent,
+  color = homeColors.accent,
   opacity = 0.15,
   style,
 }: {

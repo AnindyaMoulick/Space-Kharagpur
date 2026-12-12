@@ -115,6 +115,16 @@ function DrawerNavigator({ isAdmin }: { isAdmin: boolean }) {
           drawerItemStyle: isAdmin ? undefined : { display: "none" },
         }}
       />
+      {/* Forms & Attendance admin area. Hidden from non-admins the same way
+          as approvals (see the note above); each screen re-checks isAdmin. */}
+      <Drawer.Screen
+        name="events"
+        options={{
+          drawerLabel: "Events & Forms",
+          headerShown: false,
+          drawerItemStyle: isAdmin ? undefined : { display: "none" },
+        }}
+      />
       <Drawer.Screen
         name="profile"
         options={{ title: "Profile", drawerLabel: "Profile", headerRight: () => <HomeButton /> }}

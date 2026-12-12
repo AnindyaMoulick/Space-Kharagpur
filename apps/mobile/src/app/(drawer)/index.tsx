@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { Link, useNavigation } from "expo-router";
+import { Link } from "expo-router";
 import {
   formatDevoteeDisplayName,
   useFavoriteIds,
@@ -9,7 +9,8 @@ import {
   useToggleFavorite,
   type Darshan,
 } from "@space-kharagpur/api";
-import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { radii, spacing, typography } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 import {
   ANNOUNCEMENTS,
   DARSHAN_STATUS,
@@ -43,7 +44,6 @@ import { SocialRow } from "../../components/home/SocialRow";
  * these don't cover, the shape belongs in components/home/, not inline.
  */
 export default function HomeScreen() {
-  const navigation = useNavigation();
   const { isAdmin, devotee } = useProfile();
   const { data: todayDarshans } = useTodayDarshans();
   const { data: favoriteIds } = useFavoriteIds(devotee?.id);
@@ -77,21 +77,7 @@ export default function HomeScreen() {
     >
       {/* 1 — Sticky header. Paisley watermark behind the greeting, avatar right. */}
       <View style={styles.header}>
-        <PaisleyOrnament corner="tl" size={110} opacity={0.15} />
-        {/* This screen hides the navigator's header (see the drawer layout),
-            so the drawer needs an opener of its own here. */}
-        <Pressable
-          // expo-router's useNavigation() types down to the common
-          // navigator surface, which has no openDrawer — the object at
-          // runtime is the drawer's, so this reaches past the narrower type.
-          onPress={() => (navigation as unknown as { openDrawer: () => void }).openDrawer()}
-          accessibilityRole="button"
-          accessibilityLabel="Open menu"
-          hitSlop={8}
-          style={styles.menuButton}
-        >
-          <Text style={styles.menuGlyph}>☰</Text>
-        </Pressable>
+        <PaisleyOrnament corner="tl" size={110} opacity={0.12} color={homeColors.heading} />
         <View style={styles.headerText}>
           <Text style={styles.greeting}>Hare Krishna!</Text>
           <Text style={styles.name} numberOfLines={1}>
@@ -237,7 +223,7 @@ const AVATAR_SIZE = 44;
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: homeColors.background,
   },
   content: {
     paddingBottom: spacing.xxl,
@@ -249,18 +235,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
-    backgroundColor: colors.background,
+    backgroundColor: homeColors.background,
     // The paisley is absolutely positioned inside this row, so it has to be
     // clipped here or it draws over the section below when the header
     // sticks.
     overflow: "hidden",
-  },
-  menuButton: {
-    marginRight: spacing.md,
-  },
-  menuGlyph: {
-    fontSize: 22,
-    color: colors.primary,
   },
   headerText: {
     flex: 1,
@@ -271,17 +250,17 @@ const styles = StyleSheet.create({
     // above the name and the pair reads as one small block.
     fontSize: 11,
     lineHeight: 15,
-    color: colors.greeting,
+    color: homeColors.body,
   },
   name: {
     ...typography.greetingName,
-    color: colors.primary,
+    color: homeColors.heading,
   },
   avatar: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
     borderRadius: AVATAR_SIZE / 2,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: homeColors.surfaceIce,
   },
   avatarFallback: {
     alignItems: "center",
@@ -289,7 +268,7 @@ const styles = StyleSheet.create({
   },
   avatarInitial: {
     ...typography.cardTitle,
-    color: colors.primary,
+    color: homeColors.heading,
   },
   quickActions: {
     paddingHorizontal: spacing.lg,
@@ -312,7 +291,7 @@ const styles = StyleSheet.create({
    */
   programInfoHeading: {
     ...typography.sectionHeader,
-    color: colors.primary,
+    color: homeColors.heading,
     paddingHorizontal: spacing.lg,
     marginTop: 60,
     marginBottom: 40,
@@ -322,11 +301,11 @@ const styles = StyleSheet.create({
   },
   panorama: {
     borderRadius: radii.lg,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: homeColors.surfaceIce,
   },
   panoramaSubtitle: {
     ...typography.meta,
-    color: colors.textBody,
+    color: homeColors.body,
     marginTop: spacing.sm,
   },
 });

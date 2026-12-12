@@ -10,7 +10,8 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { Linking } from "react-native";
-import { colors, radii, shadows, spacing } from "@space-kharagpur/ui";
+import { radii, shadows, spacing } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 import type { Announcement } from "../../constants/home";
 
 /** Poster proportions — taller than a banner, shorter than a portrait card. */
@@ -82,7 +83,9 @@ const styles = StyleSheet.create({
   },
   poster: {
     borderRadius: radii.lg,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: homeColors.surfaceIce,
+    borderWidth: 1,
+    borderColor: homeColors.border,
     ...shadows.card,
   },
   dots: {
@@ -95,10 +98,10 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: radii.full,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: homeColors.surface,
   },
   dotActive: {
-    backgroundColor: colors.accent,
+    backgroundColor: homeColors.heading,
     width: 18,
   },
 });

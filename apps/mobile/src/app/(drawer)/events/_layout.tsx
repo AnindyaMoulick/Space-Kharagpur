@@ -1,0 +1,67 @@
+import { Link, Stack } from "expo-router";
+import { Pressable, Text, View } from "react-native";
+import { DrawerToggleButton } from "expo-router/drawer";
+import { useProfile } from "@space-kharagpur/api";
+import { colors, spacing, typography } from "@space-kharagpur/ui";
+
+function HeaderIconButton({ href, label, glyph, filled }: { href: string; label: string; glyph: string; filled?: boolean }) {
+  return (
+    <Link href={href as never} asChild>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: filled ? colors.saffron[500] : colors.neutral[100],
+          alignItems: "center",
+          justifyContent: "center",
+          marginRight: spacing.md,
+        }}
+      >
+        <Text style={{ color: filled ? colors.card : colors.text, fontSize: filled ? 20 : 16, lineHeight: 22 }}>
+          {glyph}
+        </Text>
+      </Pressable>
+    </Link>
+  );
+}
+
+// Forms & Attendance admin area. Its own Stack so event detail, the form
+// builder and the share screen push within "Events" rather than appearing
+// as drawer items of their own.
+export default function EventsLayout() {
+  const { isAdmin } = useProfile();
+
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.neutral[0] },
+        headerTitleStyle: { ...typography.h3, color: colors.text },
+        headerTintColor: colors.text,
+        headerRight: () => <HeaderIconButton href="/" label="Go to home" glyph="🏠" />,
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{
+          title: "Events & Forms",
+          headerLeft: () => <DrawerToggleButton tintColor={colors.text} />,
+          headerRight: () => (
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {isAdmin && <HeaderIconButton href="/events/lists" label="Form dropdown lists" glyph="☰" />}
+              {isAdmin && <HeaderIconButton href="/events/edit" label="New event" glyph="+" filled />}
+              <HeaderIconButton href="/" label="Go to home" glyph="🏠" />
+            </View>
+          ),
+        }}
+      />
+      <Stack.Screen name="[eventId]" options={{ title: "Event" }} />
+      <Stack.Screen name="edit" options={{ title: "New Event" }} />
+      <Stack.Screen name="form-edit" options={{ title: "New Form" }} />
+      <Stack.Screen name="share" options={{ title: "Share Form" }} />
+      <Stack.Screen name="lists" options={{ title: "Dropdown Lists" }} />
+    </Stack>
+  );
+}

@@ -10,7 +10,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Link, type Href } from "expo-router";
-import { colors, radii, shadows, spacing, typography } from "@space-kharagpur/ui";
+import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 
 /**
  * The standard white card: radius 16, no border, one soft shadow, 16 of
@@ -84,10 +85,12 @@ export function ContentCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: homeColors.surface,
     borderRadius: radii.lg,
     padding: spacing.lg,
     gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: homeColors.border,
     ...shadows.card,
   },
   pressed: {
@@ -96,29 +99,29 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     borderRadius: radii.md,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: homeColors.surfaceIce,
     marginBottom: spacing.sm,
   },
   title: {
     ...typography.cardTitle,
-    color: colors.textPrimary,
+    color: homeColors.heading,
   },
   meta: {
     ...typography.meta,
-    color: colors.textBody,
+    color: homeColors.body,
   },
   subtitle: {
     ...typography.body,
-    color: colors.textBody,
+    color: homeColors.body,
   },
   body: {
     ...typography.body,
-    color: colors.textBody,
+    color: homeColors.body,
   },
   footer: {
     ...typography.label,
     fontSize: 13,
-    color: colors.accent,
+    color: homeColors.accent,
     alignSelf: "flex-end",
     marginTop: spacing.sm,
   },

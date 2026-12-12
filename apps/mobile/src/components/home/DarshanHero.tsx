@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import type { Darshan } from "@space-kharagpur/api";
-import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { radii, spacing, typography } from "@space-kharagpur/ui";
+import { homeColors } from "../../constants/homeTheme";
 import { DarshanImage } from "../darshan/DarshanImage";
 
 /** 16:10 — wider than the 4:3 most darshan photographs are shot at, so it crops to a band. */
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
   wrapper: {
     borderRadius: radii.lg,
     overflow: "hidden",
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: homeColors.surfaceIce,
   },
   scrim: {
     position: "absolute",
