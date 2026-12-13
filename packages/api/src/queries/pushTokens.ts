@@ -2,6 +2,26 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../client";
 import type { PushPlatform } from "../types";
 
+/** This device's token, once registered — so sign-out can remove it. */
+let thisDeviceToken: string | null = null;
+
+/**
+ * Removes this device's token from the signed-in devotee before sign-out,
+ * so the phone stops getting their notifications (and the next person to
+ * sign in on it can register it as theirs). Best-effort: never blocks
+ * sign-out.
+ */
+export async function forgetThisDevicePushToken() {
+  if (!thisDeviceToken) return;
+  const token = thisDeviceToken;
+  thisDeviceToken = null;
+  try {
+    await supabase.from("device_push_tokens").delete().eq("expo_push_token", token);
+  } catch {
+    // Offline: the server prunes it later or the next sign-in takes it over.
+  }
+}
+
 /**
  * Registers (or re-registers) this device's Expo push token against the
  * signed-in devotee. `expo_push_token` is globally unique, so re-running
@@ -24,6 +44,7 @@ export function useRegisterPushToken() {
         { onConflict: "expo_push_token" },
       );
       if (error) throw error;
+      thisDeviceToken = input.expoPushToken;
     },
     onSuccess: (_data, input) => {
       queryClient.invalidateQueries({ queryKey: ["device_push_tokens", input.devoteeId] });

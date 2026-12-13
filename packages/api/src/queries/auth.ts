@@ -4,6 +4,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { supabase, supabaseAnonKey, supabaseUrl } from "../client";
 import type { DevoteeGender } from "../types";
+import { forgetThisDevicePushToken } from "./pushTokens";
 
 // Lets the in-app browser tab close itself and hand control back to the app
 // once Google redirects to our `redirectTo` URL. Per Expo's docs this is a
@@ -161,6 +162,8 @@ export async function signInWithEmail(email: string, password: string) {
 }
 
 export async function signOut() {
+  // While still signed in: RLS only lets a devotee delete their own token.
+  await forgetThisDevicePushToken();
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
 }

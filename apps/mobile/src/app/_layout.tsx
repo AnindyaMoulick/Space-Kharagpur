@@ -14,6 +14,7 @@ import { usePushNotifications } from "../hooks/usePushNotifications";
 import { WelcomeOverlay } from "../components/WelcomeOverlay";
 import { UpdateBanner } from "../components/UpdateBanner";
 import { ThemeProvider, useTheme, useThemeLoaded } from "../theme/ThemeProvider";
+import { SafeBottomFrame } from "../components/safeArea";
 import { trimCaches } from "../utils/cacheLimit";
 
 SplashScreen.preventAutoHideAsync();
@@ -76,7 +77,11 @@ export default function RootLayout() {
       >
         <ThemeProvider>
           <ThemedStatusBar />
-          <RootNavigator />
+          {/* Keeps every screen above the phone's navigation bar; see
+              components/safeArea.tsx. */}
+          <SafeBottomFrame>
+            <RootNavigator />
+          </SafeBottomFrame>
         </ThemeProvider>
       </PersistQueryClientProvider>
       <UpdateBanner />
@@ -99,11 +104,10 @@ function ThemedStatusBar() {
 
 function RootNavigator() {
   const { session, isLoading, isRemoved } = useProfile();
-  // Registers this device's Expo push token (and wires notification-tap
-  // deep-linking to /darshan/[id]) once signed in — see the hook for why
-  // it lives here rather than on the darshan screens themselves: it needs
-  // to run regardless of which screen is currently open.
-  usePushNotifications(session);
+  // Registers this device for push notifications once signed in, and opens
+  // the right screen when one is tapped. Lives here because it has to run
+  // whichever screen is open.
+  usePushNotifications(session, Boolean(session) && !isLoading && !isRemoved);
 
   // Splash is already hidden by this point (gated on session/fonts only,
   // not the devotees-row fetch) — a brief blank frame here is preferable to

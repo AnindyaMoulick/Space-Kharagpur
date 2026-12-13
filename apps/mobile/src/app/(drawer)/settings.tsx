@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { spacing, typography } from "@space-kharagpur/ui";
 import { THEMES, type AppTheme } from "../../theme/themes";
 import { useSetTheme, useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { NotificationHealth } from "../../components/NotificationHealth";
 
 /**
  * Settings, opened from the gear in the home header. "Theme of the App":
@@ -16,7 +17,8 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.sectionBar} accessibilityRole="header">
+      <NotificationHealth />
+      <Text style={[styles.sectionBar, { marginTop: spacing.lg }]} accessibilityRole="header">
         Theme of the App
       </Text>
       <View accessibilityRole="radiogroup">
