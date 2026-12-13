@@ -128,12 +128,6 @@ export const DARSHAN_STATUS: StatusBanner = {
   pill: "Next: Darshan will close at 09:30 AM",
 };
 
-/** "Programs Near You" banner. Would key off the devotee's locality. */
-export const PROGRAMS_BANNER: StatusBanner = {
-  title: "Programs Near You",
-  pill: "3 programs happening in Kharagpur this week",
-};
-
 export interface Panorama {
   label: string;
   subtitle: string;

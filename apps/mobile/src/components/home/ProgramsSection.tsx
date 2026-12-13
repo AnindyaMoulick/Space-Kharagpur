@@ -27,8 +27,8 @@ export function programRepeat(program: Program): string {
 /**
  * "Program Information" on home: the "+" for admins and what's on in the
  * next 7 days (weekly programs on their next day, plus one-date programs in
- * the window). The heading stays for everyone, as before; devotees see no
- * list when nothing is on, admins see a prompt card.
+ * the window), nearest first. When nothing is on, admins see a prompt card
+ * and devotees a plain "No upcoming programs" line.
  */
 export function ProgramsSection() {
   const styles = useHomeStyles(makeStyles);
@@ -77,7 +77,9 @@ export function ProgramsSection() {
         >
           <Text style={styles.emptyText}>No programs this week – tap + to add</Text>
         </Pressable>
-      ) : null}
+      ) : (
+        <Text style={styles.emptyPlain}>No upcoming programs</Text>
+      )}
     </View>
   );
 }
@@ -178,6 +180,11 @@ const makeStyles = (homeColors: HomeColors) =>
       borderStyle: "dashed",
       borderColor: homeColors.border,
       backgroundColor: homeColors.surface,
+    },
+    emptyPlain: {
+      ...typography.body,
+      color: homeColors.body,
+      paddingHorizontal: spacing.lg,
     },
     emptyText: {
       ...typography.body,

@@ -17,7 +17,6 @@ import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/h
 import {
   DARSHAN_STATUS,
   INSPIRATIONS,
-  PROGRAMS_BANNER,
   QUICK_ACTIONS,
   SOCIAL_LINKS,
   TEMPLE_360,
@@ -137,10 +136,9 @@ export default function HomeScreen() {
       {/* 3 — Announcements (admin-managed; see AnnouncementCarousel.tsx). */}
       <AnnouncementsSection />
 
-      {/* 4 — Darshan status, then the "Program Information" heading that
-          opens the banner under it. The banner's own bottom margin is off
-          and the air around the heading is a real spacer instead, so what
-          separates the two cards is exactly what's set here. */}
+      {/* 4 — Darshan status, then "Program Information". The banner's own
+          bottom margin is off; the programs section carries 24px above and
+          below, so the gaps on both sides are set in one place. */}
       <BannerCard
         title={DARSHAN_STATUS.title}
         pill={DARSHAN_STATUS.pill}
@@ -169,13 +167,10 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      {/* 6 — Programs Near You. */}
-      <BannerCard title={PROGRAMS_BANNER.title} pill={PROGRAMS_BANNER.pill} />
-
-      {/* 7 — Events (admin-managed; separate from the Vaishnava calendar tile). */}
+      {/* 6 — Events (admin-managed; separate from the Vaishnava calendar tile). */}
       <HomeEventsSection />
 
-      {/* 8 — Our Inspirations. Taller cards: the glories paragraph is the point. */}
+      {/* 7 — Our Inspirations. Taller cards: the glories paragraph is the point. */}
       <Shelf
         title="Our Inspirations"
         data={INSPIRATIONS}
@@ -183,7 +178,7 @@ export default function HomeScreen() {
         renderItem={({ item }) => <InspirationCard inspiration={item} width={shelfCardWidth} />}
       />
 
-      {/* 9 — Temple 360°. */}
+      {/* 8 — Temple 360°. */}
       <View style={styles.section}>
         <SectionHeader title={TEMPLE_360.label} />
         <View style={styles.sectionInset}>
@@ -201,7 +196,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* 10 — Social Media. */}
+      {/* 9 — Social Media. */}
       <View style={styles.section}>
         <SectionHeader title="Social Media" />
         <SocialRow links={SOCIAL_LINKS} />

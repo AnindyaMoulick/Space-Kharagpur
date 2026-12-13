@@ -9,7 +9,7 @@ import { BannerOrnaments } from "./PaisleyOrnament";
  * display-serif title, and a pill chip underneath carrying the one detail
  * that matters ("Next: Darshan will close at 09:30 AM").
  *
- * Used for the darshan status banner and "Programs Near You" — anything
+ * Used for the darshan status banner — anything
  * that's a statement rather than a list.
  */
 export function BannerCard({
