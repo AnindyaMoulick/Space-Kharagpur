@@ -1,23 +1,24 @@
 import { Platform } from "react-native";
-import { useFonts, Lora_400Regular, Lora_700Bold } from "@expo-google-fonts/lora";
-import {
-  Inter_400Regular,
-  Inter_400Regular_Italic,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
-import {
-  CormorantGaramond_400Regular,
-  CormorantGaramond_600SemiBold,
-} from "@expo-google-fonts/cormorant-garamond";
-import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed";
-import {
-  Barlow_400Regular,
-  Barlow_500Medium,
-  Barlow_600SemiBold,
-} from "@expo-google-fonts/barlow";
-import { IBMPlexMono_400Regular, IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono";
+import { useFonts } from "expo-font";
+// One import per weight, never the package index: each family's index.js
+// require()s every weight it ships (86 font files, ~17 MB across these six
+// families), and Metro bundles every require it sees. Importing the weight
+// folders directly bundles only the 15 fonts the app uses.
+import { Lora_400Regular } from "@expo-google-fonts/lora/400Regular";
+import { Lora_700Bold } from "@expo-google-fonts/lora/700Bold";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_400Regular_Italic } from "@expo-google-fonts/inter/400Regular_Italic";
+import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
+import { CormorantGaramond_400Regular } from "@expo-google-fonts/cormorant-garamond/400Regular";
+import { CormorantGaramond_600SemiBold } from "@expo-google-fonts/cormorant-garamond/600SemiBold";
+import { BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed/700Bold";
+import { Barlow_400Regular } from "@expo-google-fonts/barlow/400Regular";
+import { Barlow_500Medium } from "@expo-google-fonts/barlow/500Medium";
+import { Barlow_600SemiBold } from "@expo-google-fonts/barlow/600SemiBold";
+import { IBMPlexMono_400Regular } from "@expo-google-fonts/ibm-plex-mono/400Regular";
+import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono/500Medium";
 
 /**
  * Palette: warm peach canvas, bronze structure, coral accents.

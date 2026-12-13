@@ -14,6 +14,7 @@ import { usePushNotifications } from "../hooks/usePushNotifications";
 import { WelcomeOverlay } from "../components/WelcomeOverlay";
 import { UpdateBanner } from "../components/UpdateBanner";
 import { ThemeProvider, useTheme, useThemeLoaded } from "../theme/ThemeProvider";
+import { trimCaches } from "../utils/cacheLimit";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,6 +45,10 @@ export default function RootLayout() {
   useEffect(() => {
     if (isReady) {
       SplashScreen.hideAsync();
+      // Keep the on-device image/temp cache bounded (see utils/cacheLimit).
+      // Delayed so it never competes with the first screen.
+      const timer = setTimeout(trimCaches, 15000);
+      return () => clearTimeout(timer);
     }
   }, [isReady]);
 
