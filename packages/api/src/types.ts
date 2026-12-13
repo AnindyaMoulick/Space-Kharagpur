@@ -382,6 +382,27 @@ export type Announcement = {
   updated_at: string;
 };
 
+/**
+ * A temple program under "Program Information" on home (programs table).
+ * Repeats weekly on `weekday` (0 = Sunday … 6 = Saturday) or happens once
+ * on `program_date`; exactly one is set. No images.
+ */
+export type Program = {
+  id: string;
+  title: string;
+  weekday: number | null;
+  /** YYYY-MM-DD (IST). */
+  program_date: string | null;
+  /** "HH:MM", IST. */
+  start_time: string;
+  end_time: string | null;
+  venue: string | null;
+  details: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 /** An admin-added event on the home "Events" shelf (home_events table). */
 export type HomeEvent = {
   id: string;
@@ -696,6 +717,7 @@ export interface Database {
         HomeEvent,
         Partial<HomeEvent> & { title: string; event_date: string; short_description: string; full_description: string }
       >;
+      programs: Table<Program, Partial<Program> & { title: string; start_time: string }>;
       vaishnava_events: Table<
         VaishnavaEventRow,
         Partial<VaishnavaEventRow> & { id: string; date: string; title: string; category: VaishnavaCategory }

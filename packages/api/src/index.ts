@@ -16,6 +16,7 @@ export * from "./queries/pushTokens";
 export * from "./queries/yatras";
 export * from "./queries/vaishnavaCalendar";
 export * from "./queries/homeContent";
+export * from "./queries/programs";
 export * from "./queries/auth";
 export * from "./queries/devotees";
 export * from "./queries/adminMessages";

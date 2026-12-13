@@ -26,6 +26,7 @@ import {
 import { sortBySlot } from "../../constants/darshan";
 import { AnnouncementsSection } from "../../components/home/AnnouncementCarousel";
 import { HomeEventsSection } from "../../components/home/HomeEventsSection";
+import { ProgramsSection } from "../../components/home/ProgramsSection";
 import { BannerCard } from "../../components/home/BannerCard";
 import { ContentCard } from "../../components/home/ContentCard";
 import { DarshanHero } from "../../components/home/DarshanHero";
@@ -146,7 +147,8 @@ export default function HomeScreen() {
         href="/darshan"
         gapBelow={0}
       />
-      <Text style={styles.programInfoHeading}>Program Information</Text>
+      {/* "Program Information": this week's programs, "+" for admins. */}
+      <ProgramsSection />
 
       {/* 5 — Deity Darshan hero. The whole section drops out when nothing is
           published for today rather than showing an empty placeholder — the
@@ -317,17 +319,6 @@ const makeStyles = (homeColors: HomeColors) =>
   },
   sectionInset: {
     paddingHorizontal: spacing.lg,
-  },
-  /**
-   * Sits under the darshan status banner (which has no bottom margin), so
-   * its top margin is the standard 24px section gap.
-   */
-  programInfoHeading: {
-    ...typography.sectionHeader,
-    color: homeColors.heading,
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.xl,
-    marginBottom: spacing.lg,
   },
   pressed: {
     opacity: 0.85,
