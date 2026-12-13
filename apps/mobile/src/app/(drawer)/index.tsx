@@ -15,19 +15,17 @@ import {
 import { radii, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import {
-  ANNOUNCEMENTS,
   DARSHAN_STATUS,
-  EVENTS,
   INSPIRATIONS,
   PROGRAMS_BANNER,
   QUICK_ACTIONS,
   SOCIAL_LINKS,
   TEMPLE_360,
-  type EventItem,
   type Inspiration,
 } from "../../constants/home";
 import { sortBySlot } from "../../constants/darshan";
-import { AnnouncementCarousel } from "../../components/home/AnnouncementCarousel";
+import { AnnouncementsSection } from "../../components/home/AnnouncementCarousel";
+import { HomeEventsSection } from "../../components/home/HomeEventsSection";
 import { BannerCard } from "../../components/home/BannerCard";
 import { ContentCard } from "../../components/home/ContentCard";
 import { DarshanHero } from "../../components/home/DarshanHero";
@@ -135,8 +133,8 @@ export default function HomeScreen() {
         ))}
       </ScrollView>
 
-      {/* 3 — Announcements. */}
-      <AnnouncementCarousel items={ANNOUNCEMENTS} />
+      {/* 3 — Announcements (admin-managed; see AnnouncementCarousel.tsx). */}
+      <AnnouncementsSection />
 
       {/* 4 — Darshan status, then the "Program Information" heading that
           opens the banner under it. The banner's own bottom margin is off
@@ -172,13 +170,8 @@ export default function HomeScreen() {
       {/* 6 — Programs Near You. */}
       <BannerCard title={PROGRAMS_BANNER.title} pill={PROGRAMS_BANNER.pill} />
 
-      {/* 7 — Events. */}
-      <Shelf
-        title="Events"
-        data={EVENTS}
-        keyExtractor={(item) => item.key}
-        renderItem={({ item }) => <EventCard event={item} width={shelfCardWidth} />}
-      />
+      {/* 7 — Events (admin-managed; separate from the Vaishnava calendar tile). */}
+      <HomeEventsSection />
 
       {/* 8 — Our Inspirations. Taller cards: the glories paragraph is the point. */}
       <Shelf
@@ -212,18 +205,6 @@ export default function HomeScreen() {
         <SocialRow links={SOCIAL_LINKS} />
       </View>
     </ScrollView>
-  );
-}
-
-function EventCard({ event, width }: { event: EventItem; width: number }) {
-  return (
-    <ContentCard
-      width={width}
-      image={{ uri: event.imageUrl }}
-      title={event.title}
-      subtitle={event.subtitle}
-      footer="See Event →"
-    />
   );
 }
 

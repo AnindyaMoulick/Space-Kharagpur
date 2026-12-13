@@ -365,6 +365,40 @@ export type Yatra = {
   created_at: string;
 };
 
+/** A home-screen announcement poster (announcements table). */
+export type Announcement = {
+  id: string;
+  /** Optional poster; a text-only announcement has none. */
+  image_url: string | null;
+  image_path: string | null;
+  title: string | null;
+  text: string | null;
+  /** "#RRGGBB" background for a text-only card; null = theme colour. */
+  card_color: string | null;
+  /** YYYY-MM-DD, last IST day it shows on home. */
+  show_until: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** An admin-added event on the home "Events" shelf (home_events table). */
+export type HomeEvent = {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD. */
+  event_date: string;
+  /** "HH:MM" IST, optional. */
+  event_time: string | null;
+  short_description: string;
+  full_description: string;
+  image_url: string | null;
+  image_path: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 /** Vaishnava calendar categories — see vaishnava_events.category. */
 export type VaishnavaCategory = "festival" | "appearance" | "disappearance" | "ekadasi" | "breakfast" | "other";
 
@@ -657,6 +691,11 @@ export interface Database {
         Partial<DevicePushToken> & { devotee_id: string; expo_push_token: string; platform: PushPlatform }
       >;
       yatras: Table<Yatra, Partial<Yatra> & { name: string }>;
+      announcements: Table<Announcement, Partial<Announcement>>;
+      home_events: Table<
+        HomeEvent,
+        Partial<HomeEvent> & { title: string; event_date: string; short_description: string; full_description: string }
+      >;
       vaishnava_events: Table<
         VaishnavaEventRow,
         Partial<VaishnavaEventRow> & { id: string; date: string; title: string; category: VaishnavaCategory }

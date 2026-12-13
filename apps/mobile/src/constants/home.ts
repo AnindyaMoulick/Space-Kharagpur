@@ -113,33 +113,6 @@ export const SOCIAL_LINKS: SocialLink[] = [
 // INSPIRATIONS above already takes with placehold.co portraits. Each block
 // notes what it would be fetched from once there's a backend for it.
 
-export interface Announcement {
-  key: string;
-  title: string;
-  imageUrl: string;
-  /** Optional outbound link — tapping the poster opens it. */
-  url?: string;
-}
-
-/** Poster carousel under the quick actions. Would come from an `announcements` table. */
-export const ANNOUNCEMENTS: Announcement[] = [
-  {
-    key: "janmashtami",
-    title: "Sri Krishna Janmashtami",
-    imageUrl: "https://placehold.co/1280x720/E8622C/FFFFFF.png?text=Sri+Krishna+Janmashtami",
-  },
-  {
-    key: "gita-course",
-    title: "Bhagavad Gita Course — new batch",
-    imageUrl: "https://placehold.co/1280x720/8B5E2F/FFFFFF.png?text=Bhagavad+Gita+Course",
-  },
-  {
-    key: "sunday-feast",
-    title: "Sunday Love Feast",
-    imageUrl: "https://placehold.co/1280x720/C8952F/FFFFFF.png?text=Sunday+Love+Feast",
-  },
-];
-
 export interface StatusBanner {
   title: string;
   /** The pill under the title — the next state change. */
@@ -160,29 +133,6 @@ export const PROGRAMS_BANNER: StatusBanner = {
   title: "Programs Near You",
   pill: "3 programs happening in Kharagpur this week",
 };
-
-export interface EventItem {
-  key: string;
-  title: string;
-  subtitle: string;
-  imageUrl: string;
-}
-
-/** Events shelf. Would come from an `events` table (or fold into yatras). */
-export const EVENTS: EventItem[] = [
-  {
-    key: "kirtan-mela",
-    title: "Kirtan Mela",
-    subtitle: "An evening of continuous kirtan · 17 August",
-    imageUrl: "https://placehold.co/800x450/E8622C/FFFFFF.png?text=Kirtan+Mela",
-  },
-  {
-    key: "gita-quiz",
-    title: "Gita Quiz",
-    subtitle: "Campus-wide quiz on Bhagavad Gita · 24 August",
-    imageUrl: "https://placehold.co/800x450/8B5E2F/FFFFFF.png?text=Gita+Quiz",
-  },
-];
 
 export interface Panorama {
   label: string;

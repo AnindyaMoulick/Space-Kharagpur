@@ -154,6 +154,14 @@ function DrawerNavigator({ show }: { show: MenuAccess }) {
           drawerItemStyle: show.checkIn ? undefined : { display: "none" },
         }}
       />
+      {/* Home Announcements / Events (See All, detail, editors) and the
+          full-screen image viewer: opened from home only, so not listed. */}
+      <Drawer.Screen name="announcements" options={{ headerShown: false, drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="temple-events" options={{ headerShown: false, drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen
+        name="image-viewer"
+        options={{ headerShown: false, swipeEnabled: false, drawerItemStyle: { display: "none" } }}
+      />
       {/* Opened from the gear on the home header only, so not listed here. */}
       <Drawer.Screen
         name="settings"

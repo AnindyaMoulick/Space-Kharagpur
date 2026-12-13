@@ -16,11 +16,16 @@ export function SectionHeader({
   href,
   onPress,
   actionLabel = "See All",
+  onAdd,
+  addLabel = "Add",
 }: {
   title: string;
   href?: Href;
   onPress?: () => void;
   actionLabel?: string;
+  /** Shows a small "+" right after the title (pass only for admins). */
+  onAdd?: () => void;
+  addLabel?: string;
 }) {
   const styles = useHomeStyles(makeStyles);
   const action = href ? (
@@ -38,6 +43,19 @@ export function SectionHeader({
   return (
     <View style={styles.row}>
       <Text style={styles.title}>{title}</Text>
+      {onAdd ? (
+        <Pressable
+          onPress={onAdd}
+          accessibilityRole="button"
+          accessibilityLabel={addLabel}
+          style={({ pressed }) => [styles.add, pressed && styles.pressed]}
+        >
+          <View style={styles.addCircle}>
+            <Text style={styles.addGlyph}>+</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      <View style={styles.spacer} />
       {action}
     </View>
   );
@@ -55,7 +73,35 @@ const makeStyles = (homeColors: HomeColors) =>
   title: {
     ...typography.sectionHeader,
     color: homeColors.heading,
+    flexShrink: 1,
+  },
+  spacer: {
     flex: 1,
+  },
+  // 44px tap area around a 26px circle.
+  add: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginVertical: -8,
+  },
+  addCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: homeColors.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addGlyph: {
+    color: homeColors.surface,
+    fontSize: 20,
+    lineHeight: 22,
+    fontWeight: "700",
+  },
+  pressed: {
+    opacity: 0.7,
   },
   action: {
     ...typography.label,
