@@ -25,6 +25,7 @@ import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { formatSlotLabel, sortBySlot } from "../../../constants/darshan";
 import { ZoomableImage } from "../../../components/darshan/ZoomableImage";
 import { DarshanActionBar } from "../../../components/darshan/DarshanActionBar";
+import { useFullBleed } from "../../../components/safeArea";
 
 type ViewerContext = "today" | "archive" | "favorites" | undefined;
 
@@ -38,6 +39,9 @@ type ViewerContext = "today" | "archive" | "favorites" | undefined;
  * shows the one darshan, no swiping.
  */
 export default function DarshanViewerScreen() {
+  // Black photo viewer runs under the navigation bar; its own bottom bar
+  // places itself with SafeAreaView edges={["bottom"]}.
+  useFullBleed();
   const params = useLocalSearchParams<{
     id: string;
     context?: ViewerContext;

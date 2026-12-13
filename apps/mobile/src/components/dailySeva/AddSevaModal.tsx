@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "../keyboard";
+import { useWindowBottomInset } from "../safeArea";
 import {
   useCreateDailySeva,
   useProfile,
@@ -45,6 +46,7 @@ type Props = {
  * under its shift header behind the sheet as soon as it saves.
  */
 export function AddSevaModal({ visible, sevaDate, onClose, onAdded }: Props) {
+  const bottomInset = useWindowBottomInset();
   const { devotee } = useProfile();
   const canManage = useCan().can("manage_seva");
   const createSeva = useCreateDailySeva();
@@ -157,7 +159,9 @@ export function AddSevaModal({ visible, sevaDate, onClose, onAdded }: Props) {
       <KeyboardAvoidingView
         style={styles.scrim}
       >
-        <View style={styles.sheet}>
+        {/* A Modal draws in its own edge-to-edge window, so the sheet keeps
+            its last field and button above the navigation bar itself. */}
+        <View style={[styles.sheet, { paddingBottom: bottomInset }]}>
           <View style={styles.header}>
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>Add Seva</Text>

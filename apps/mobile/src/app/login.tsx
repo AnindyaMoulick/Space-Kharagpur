@@ -68,7 +68,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       {/* bottomOffset keeps the Sign in button visible under the focused field. */}
       <KeyboardAwareScrollView ref={scrollRef} bottomOffset={96} contentContainerStyle={styles.content}>
         <Text style={styles.title}>Space Kharagpur</Text>

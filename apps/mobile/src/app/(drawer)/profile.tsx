@@ -98,7 +98,7 @@ export default function ProfileScreen() {
     gender !== devotee.gender;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
       <KeyboardAwareScrollView contentContainerStyle={styles.content}>
         <Pressable style={styles.avatarWrapper} onPress={handlePickAvatar} disabled={isUploadingAvatar}>
           {devotee.avatar_url ? (

@@ -5,12 +5,14 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { spacing, typography } from "@space-kharagpur/ui";
 import { ZoomableView } from "../../components/homeContent/ZoomableView";
+import { useFullBleed } from "../../components/safeArea";
 
 /**
  * Full-screen image with pinch / double-tap zoom and swipe-down to close.
  * Opened from announcement posters and event images: /image-viewer?uri=…&title=…
  */
 export default function ImageViewerScreen() {
+  useFullBleed();
   const { uri, title } = useLocalSearchParams<{ uri: string; title?: string }>();
   const insets = useSafeAreaInsets();
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
