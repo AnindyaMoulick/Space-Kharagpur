@@ -1,0 +1,24 @@
+{
+  "sample": true,
+  "note": "SAMPLE DATA. Not real calendar dates. Loaded only in development builds (__DEV__) and only for a year with no real data. Exists so the Events screen can be laid out before the real Kharagpur GCal data is imported.",
+  "years": {
+    "2026": {
+      "events": [
+        { "id": "2026-12-03-sample-festival", "date": "2026-12-03", "title": "SAMPLE Festival (not a real date)", "category": "festival", "sortOrder": 10 },
+        { "id": "2026-12-03-sample-appearance", "date": "2026-12-03", "title": "SAMPLE Appearance day (not a real date)", "category": "appearance", "sortOrder": 21 },
+        { "id": "2026-12-03-sample-other", "date": "2026-12-03", "title": "SAMPLE Sankranti (not a real date)", "category": "other", "sortOrder": 62 },
+        { "id": "2026-12-10-sample-ekadasi", "date": "2026-12-10", "title": "SAMPLE Ekadasi (not a real date)", "category": "ekadasi", "sortOrder": 40 },
+        { "id": "2026-12-11-sample-break-fast", "date": "2026-12-11", "title": "SAMPLE Dvadasi – Break fast", "category": "breakfast", "paranaStart": "06:15", "paranaEnd": "09:58", "sortOrder": 50 },
+        { "id": "2026-12-11-sample-disappearance", "date": "2026-12-11", "title": "SAMPLE Disappearance day (not a real date)", "category": "disappearance", "sortOrder": 30 },
+        { "id": "2026-12-16-sample-month-begins", "date": "2026-12-16", "title": "SAMPLE Masa begins", "category": "other", "periodId": "sample-masa-2026", "sortOrder": 60 },
+        { "id": "2026-12-25-sample-long-title", "date": "2026-12-25", "title": "SAMPLE Trisprsa Mahadvadasi with a deliberately long title to check wrapping", "category": "ekadasi", "sortOrder": 40 },
+        { "id": "2026-12-26-sample-trayodasi-break-fast", "date": "2026-12-26", "title": "SAMPLE Trayodasi – Break fast", "category": "breakfast", "paranaStart": "07:12", "paranaEnd": "10:53", "sortOrder": 50 }
+      ]
+    },
+    "2027": {
+      "events": [
+        { "id": "2027-01-14-sample-month-ends", "date": "2027-01-14", "title": "SAMPLE Masa ends", "category": "other", "periodId": "sample-masa-2026", "sortOrder": 60 }
+      ]
+    }
+  }
+}

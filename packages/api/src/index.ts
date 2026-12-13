@@ -14,6 +14,7 @@ export * from "./queries/darshan";
 export * from "./queries/darshanFavorites";
 export * from "./queries/pushTokens";
 export * from "./queries/yatras";
+export * from "./queries/vaishnavaCalendar";
 export * from "./queries/auth";
 export * from "./queries/devotees";
 export * from "./queries/adminMessages";

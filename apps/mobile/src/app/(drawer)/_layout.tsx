@@ -101,6 +101,8 @@ function DrawerNavigator({ show }: { show: MenuAccess }) {
         name="notifications"
         options={{ drawerLabel: "Notifications", headerShown: false }}
       />
+      {/* Vaishnava calendar. Draws its own header (back button, title). */}
+      <Drawer.Screen name="calendar" options={{ title: "Events", drawerLabel: "Events", headerShown: false }} />
       <Drawer.Screen
         name="yatras"
         options={{ title: "Yatras", drawerLabel: "Yatras", headerRight: () => <HomeButton /> }}

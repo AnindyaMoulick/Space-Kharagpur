@@ -46,6 +46,35 @@ export type AppTheme = {
   danger: string;
   /** Status bar icon colour: "dark" icons on light headers. */
   statusBar: "light" | "dark";
+  /** Category tags on the Vaishnava calendar (Events screen). */
+  eventTags: EventTagColors;
+};
+
+export type EventTagKey = "festival" | "appearance" | "disappearance" | "ekadasi" | "breakfast" | "other";
+/** `bg` is the chip fill, `fg` its text and icon. */
+export type EventTagColors = Record<EventTagKey, { bg: string; fg: string }>;
+
+/**
+ * Tag colours are fixed hues (Ekadasi is always green, a festival always
+ * red) so they mean the same thing on every theme; only the light/dark
+ * pair changes. Each fg passes 4.5:1 on its own bg.
+ */
+const LIGHT_EVENT_TAGS: EventTagColors = {
+  festival: { bg: "#FBE1DE", fg: "#A3261A" },
+  appearance: { bg: "#FFE5C7", fg: "#8A4300" },
+  disappearance: { bg: "#ECE6F2", fg: "#5A486E" },
+  ekadasi: { bg: "#DDF2E3", fg: "#1B6533" },
+  breakfast: { bg: "#DFEBFB", fg: "#1D4E8F" },
+  other: { bg: "#ECECEC", fg: "#4A4A4A" },
+};
+
+const DARK_EVENT_TAGS: EventTagColors = {
+  festival: { bg: "#4A2422", fg: "#F7ADA4" },
+  appearance: { bg: "#4A3418", fg: "#FFC680" },
+  disappearance: { bg: "#3A3346", fg: "#CDBDE2" },
+  ekadasi: { bg: "#1F3B2A", fg: "#93DBAB" },
+  breakfast: { bg: "#1E3350", fg: "#A2C8F6" },
+  other: { bg: "#3A3F48", fg: "#D3D7DD" },
 };
 
 const DARK_TEXT = "#1A1A1A";
@@ -59,6 +88,7 @@ const light = {
   danger: "#B5341F",
   buttonText: "#FFFFFF",
   statusBar: "dark",
+  eventTags: LIGHT_EVENT_TAGS,
 } as const;
 
 const dark = {
@@ -75,6 +105,7 @@ const dark = {
   buttonText: DARK_TEXT,
   // The headers stay bright on the dark themes, so their icons stay dark.
   statusBar: "dark",
+  eventTags: DARK_EVENT_TAGS,
 } as const;
 
 export const THEMES: readonly AppTheme[] = [

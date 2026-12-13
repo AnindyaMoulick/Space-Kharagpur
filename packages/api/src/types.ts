@@ -365,6 +365,24 @@ export type Yatra = {
   created_at: string;
 };
 
+/** Vaishnava calendar categories — see vaishnava_events.category. */
+export type VaishnavaCategory = "festival" | "appearance" | "disappearance" | "ekadasi" | "breakfast" | "other";
+
+/** A vaishnava_events row, as stored. */
+export type VaishnavaEventRow = {
+  id: string;
+  /** YYYY-MM-DD, the IST calendar date. */
+  date: string;
+  title: string;
+  category: VaishnavaCategory;
+  /** "HH:MM" IST, break-fast entries only. */
+  parana_start: string | null;
+  parana_end: string | null;
+  period_id: string | null;
+  sort_order: number;
+  updated_at: string;
+};
+
 export type Notification = {
   id: string;
   type: NotificationType;
@@ -639,6 +657,10 @@ export interface Database {
         Partial<DevicePushToken> & { devotee_id: string; expo_push_token: string; platform: PushPlatform }
       >;
       yatras: Table<Yatra, Partial<Yatra> & { name: string }>;
+      vaishnava_events: Table<
+        VaishnavaEventRow,
+        Partial<VaishnavaEventRow> & { id: string; date: string; title: string; category: VaishnavaCategory }
+      >;
       notifications: Table<
         Notification,
         Partial<Notification> & { type: NotificationType; message: string; sent_by: string }

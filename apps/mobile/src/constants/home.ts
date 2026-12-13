@@ -33,12 +33,16 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { key: "classes", label: "Classes", href: "/classes", icon: "📚", color: "C96B1D" },
   { key: "darshan", label: "Darshan", href: "/darshan", icon: "🪔", color: "B3922C" },
   { key: "notifications", label: "Notices", href: "/notifications", icon: "🔔", color: "D4AF37" },
+  // Vaishnava calendar: festivals, Ekadasis, break-fast times for Kharagpur.
+  { key: "calendar", label: "Events", href: "/calendar", icon: "📅", color: "D4AF37" },
   { key: "yatras", label: "Yatras", href: "/yatras", icon: "🗺️", color: "A8591A" },
   { key: "devotees", label: "Devotees", href: "/devotees", icon: "👥", color: "8C7222" },
   { key: "contact-admin", label: "Contact", href: "/contact-admin", icon: "✉️", color: "877665" },
   { key: "profile", label: "Profile", href: "/profile", icon: "👤", color: "655749" },
   { key: "approvals", label: "Approvals", href: "/approvals", icon: "✅", color: "4F2B0D", requires: ["manage_seva"] },
-  { key: "events", label: "Events", href: "/events", icon: "📋", color: "4F2B0D", requires: ["manage_events", "view_event_reports"] },
+  // Forms & Attendance admin area. Labelled "Forms" so it isn't confused
+  // with the devotee-facing "Events" calendar tile above.
+  { key: "events", label: "Forms", href: "/events", icon: "📋", color: "4F2B0D", requires: ["manage_events", "view_event_reports"] },
 ];
 
 export interface Inspiration {
