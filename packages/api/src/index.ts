@@ -22,3 +22,4 @@ export * from "./queries/devotees";
 export * from "./queries/adminMessages";
 export * from "./queries/events";
 export * from "./queries/permissions";
+export * from "./queries/liveUpdates";

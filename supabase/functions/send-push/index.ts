@@ -5,8 +5,10 @@
 //   notifications   -> "New Notice"            (everyone, or one devotee)
 //   announcements   -> "New Announcement"      (everyone)
 //   home_events     -> "New Event: {title}"    (everyone)
-//   programs        -> "Upcoming Program: …"   (everyone)
+//   programs        -> "New Announcement"      (everyone)
 //   admin_messages  -> chat: devotee -> admins, admin reply -> that devotee
+//   services        -> "New Seva Added"        (everyone)
+//   daily_sevas     -> "Today's Daily Seva"    (everyone)
 //
 // Pushes go out through Expo's push service (which delivers via FCM on
 // Android and APNs on iOS) to the Expo push tokens the app saves in
@@ -25,7 +27,8 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.111.0";
 
-type Kind = "notice" | "announcement" | "event" | "program" | "chat";
+type Kind = "notice" | "announcement" | "event" | "program" | "chat" | "seva" | "daily_seva";
+const KINDS: readonly Kind[] = ["notice", "announcement", "event", "program", "chat", "seva", "daily_seva"];
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const CHUNK_SIZE = 100;
@@ -97,9 +100,11 @@ async function buildPush(supabase: SupabaseClient, kind: Kind, id: string): Prom
         .eq("id", id)
         .maybeSingle();
       if (!a) return "announcement not found";
+      const heading = preview(a.title, 80);
+      const details = preview(a.text, 100);
       return {
         title: "New Announcement",
-        body: preview(a.title) || preview(a.text) || "Tap to see the new poster",
+        body: [heading, details].filter(Boolean).join(" – ") || "Tap to see the new poster",
         data: { type: "announcement", id: a.id, imageUrl: a.image_url ?? "", title: a.title ?? "" },
         image: a.image_url,
         recipients: null,
@@ -131,13 +136,44 @@ async function buildPush(supabase: SupabaseClient, kind: Kind, id: string): Prom
         .maybeSingle();
       if (!p) return "program not found";
       const day = p.weekday !== null ? `Every ${WEEKDAYS[p.weekday]}` : dateLabel(p.program_date);
-      const body = [`${day}, ${timeLabel(p.start_time)}`, p.venue].filter(Boolean).join(" · ");
+      const when = [`${day}, ${timeLabel(p.start_time)}`, p.venue].filter(Boolean).join(" · ");
       return {
-        title: `Upcoming Program: ${preview(p.title, 80)}`,
-        body,
+        title: "New Announcement",
+        body: `${preview(p.title, 80)} – ${when}`,
         data: { type: "program", id: p.id },
         recipients: null,
         excludeDevoteeId: p.created_by,
+      };
+    }
+    case "seva": {
+      const { data: s } = await supabase
+        .from("services")
+        .select("id, title, description")
+        .eq("id", id)
+        .maybeSingle();
+      if (!s) return "seva not found";
+      const details = preview(s.description, 100);
+      return {
+        title: "New Seva Added",
+        body: [preview(s.title, 80), details].filter(Boolean).join(" – "),
+        data: { type: "seva", id: s.id },
+        recipients: null,
+      };
+    }
+    case "daily_seva": {
+      const { data: d } = await supabase
+        .from("daily_sevas")
+        .select("id, title, seva_date, start_time, end_time, created_by")
+        .eq("id", id)
+        .maybeSingle();
+      if (!d) return "daily seva not found";
+      const when = `${dateLabel(d.seva_date)}, ${timeLabel(d.start_time)}–${timeLabel(d.end_time)}`;
+      return {
+        title: "Today's Daily Seva",
+        body: `${preview(d.title, 80)} – ${when}`,
+        data: { type: "daily_seva", id: d.id, date: d.seva_date },
+        recipients: null,
+        excludeDevoteeId: d.created_by,
       };
     }
     case "chat": {
@@ -183,12 +219,14 @@ Deno.serve(async (req) => {
 
   let kind: Kind;
   let id: string;
+  /** The signed-in user whose insert fired the trigger (null if none). */
+  let actor: string | null = null;
   try {
-    ({ kind, id } = await req.json());
+    ({ kind, id, actor = null } = await req.json());
   } catch {
     return new Response("Invalid JSON body", { status: 400 });
   }
-  if (!["notice", "announcement", "event", "program", "chat"].includes(kind) || !id) {
+  if (!KINDS.includes(kind) || !id) {
     return new Response("kind and id are required", { status: 400 });
   }
 
@@ -216,8 +254,9 @@ Deno.serve(async (req) => {
   const { data: rows, error } = await query;
   if (error) return json({ error: error.message }, 500);
 
+  const excluded = new Set([push.excludeDevoteeId, actor].filter(Boolean));
   const tokens = [
-    ...new Set((rows ?? []).filter((r) => r.devotee_id !== push.excludeDevoteeId).map((r) => r.expo_push_token)),
+    ...new Set((rows ?? []).filter((r) => !excluded.has(r.devotee_id)).map((r) => r.expo_push_token)),
   ];
   if (tokens.length === 0) return json({ sent: 0, reason: "no registered devices" });
 

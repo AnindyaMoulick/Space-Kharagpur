@@ -20,6 +20,7 @@ import {
   type DayGroup,
   type MonthSection,
 } from "../../utils/vaishnavaCalendar";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 /** "All" in the month row. */
 const ALL = "all";
@@ -39,6 +40,7 @@ const MONTH_CHIPS: Chip<MonthKey>[] = [
  * useVaishnavaYear).
  */
 export default function VaishnavaCalendarScreen() {
+  const refreshControl = usePullToRefresh();
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -112,6 +114,7 @@ export default function VaishnavaCalendarScreen() {
       ) : null}
 
       <SectionList<DayGroup, MonthSection>
+        refreshControl={refreshControl}
         sections={sections}
         keyExtractor={(item) => item.date}
         extraData={expanded}

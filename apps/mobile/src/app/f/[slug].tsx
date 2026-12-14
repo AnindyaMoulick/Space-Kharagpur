@@ -3,7 +3,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import {
   submitPublicForm,
+  useCan,
   usePublicForm,
+  useSaveFormList,
+  useSaveQuestionOptions,
+  type FormListSettings,
   type FormQuestion,
   type PrasadChoice,
   type PublicForm,
@@ -13,6 +17,7 @@ import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { KeyboardAwareScrollView } from "../../components/keyboard";
 import { Input } from "../../components/forms/ui";
 import { QrCode } from "../../components/forms/QrCode";
+import { AddOptionButton } from "../../components/forms/OptionListEditor";
 import { formatDateTime } from "../../utils/dateTime";
 
 type AnswerValue = string | number | string[] | null;
@@ -62,6 +67,21 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmitFormResult | null>(null);
+  // Admins (manage_events) get a "+" beside each dropdown to add, rename or
+  // delete its options. Everyone else only sees the choices.
+  const canManage = useCan().can("manage_events");
+  const saveList = useSaveFormList();
+  const saveQuestionOptions = useSaveQuestionOptions();
+  const listEditor = (key: keyof FormListSettings, label: string, options: string[]) =>
+    canManage ? (
+      <AddOptionButton
+        label={label}
+        options={options}
+        onSave={async (values) => {
+          await saveList.mutateAsync({ key, values });
+        }}
+      />
+    ) : undefined;
 
   if (result) return <Done form={form} result={result} />;
 
@@ -147,10 +167,34 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
             <Field label="Roll number">
               <Input value={rollNo} onChangeText={setRollNo} autoCapitalize="characters" autoCorrect={false} />
             </Field>
-            <ChoiceField label="Position" options={form.positions} value={position} onChange={setPosition} />
-            <ChoiceField label="Hall" options={form.halls} value={hall} onChange={setHall} />
-            <ChoiceField label="Year" options={form.years} value={year} onChange={setYear} />
-            <ChoiceField label="Category" options={form.categories} value={category} onChange={setCategory} />
+            <ChoiceField
+              label="Position"
+              options={form.positions}
+              value={position}
+              onChange={setPosition}
+              action={listEditor("positions", "Position", form.positions)}
+            />
+            <ChoiceField
+              label="Hall"
+              options={form.halls}
+              value={hall}
+              onChange={setHall}
+              action={listEditor("halls", "Hall", form.halls)}
+            />
+            <ChoiceField
+              label="Year"
+              options={form.years}
+              value={year}
+              onChange={setYear}
+              action={listEditor("years", "Year", form.years)}
+            />
+            <ChoiceField
+              label="Category"
+              options={form.categories}
+              value={category}
+              onChange={setCategory}
+              action={listEditor("categories", "Category", form.categories)}
+            />
             {form.ask_prasad ? (
               <Field label="Prasad">
                 <Chips
@@ -179,7 +223,24 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
         {form.questions.length > 0 ? (
           <View style={styles.card}>
             {form.questions.map((q) => (
-              <QuestionField key={q.id} question={q} value={answers[q.id] ?? null} onChange={(v) => setAnswer(q.id, v)} error={errors[q.id]} />
+              <QuestionField
+                key={q.id}
+                question={q}
+                value={answers[q.id] ?? null}
+                onChange={(v) => setAnswer(q.id, v)}
+                error={errors[q.id]}
+                action={
+                  canManage && ["dropdown", "single_choice", "multi_choice"].includes(q.type) ? (
+                    <AddOptionButton
+                      label={q.label}
+                      options={q.options ?? []}
+                      onSave={async (options) => {
+                        await saveQuestionOptions.mutateAsync({ slug, questionId: q.id, options });
+                      }}
+                    />
+                  ) : undefined
+                }
+              />
             ))}
           </View>
         ) : null}
@@ -225,20 +286,26 @@ function Field({
   required,
   hint,
   error,
+  action,
   children,
 }: {
   label: string;
   required?: boolean;
   hint?: string;
   error?: string;
+  /** Shown beside the label (the admin "+" on dropdowns). */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>
-        {label}
-        {required ? <Text style={styles.star}> *</Text> : null}
-      </Text>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, styles.labelText]}>
+          {label}
+          {required ? <Text style={styles.star}> *</Text> : null}
+        </Text>
+        {action}
+      </View>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       {children}
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -251,15 +318,18 @@ function ChoiceField({
   options,
   value,
   onChange,
+  action,
 }: {
   label: string;
   options: string[];
   value: string | null;
   onChange: (value: string | null) => void;
+  action?: React.ReactNode;
 }) {
-  if (options.length === 0) return null;
+  // An empty list is hidden, except from admins, who can add to it.
+  if (options.length === 0 && !action) return null;
   return (
-    <Field label={label}>
+    <Field label={label} action={action}>
       <Chips options={options} selected={value ? [value] : []} onToggle={(o) => onChange(value === o ? null : o)} />
     </Field>
   );
@@ -291,11 +361,13 @@ function QuestionField({
   value,
   onChange,
   error,
+  action,
 }: {
   question: FormQuestion;
   value: AnswerValue;
   onChange: (v: AnswerValue) => void;
   error?: string;
+  action?: React.ReactNode;
 }) {
   const options = q.options ?? [];
   let control: React.ReactNode;
@@ -345,7 +417,7 @@ function QuestionField({
       control = <Input value={(value as string) ?? ""} onChangeText={onChange} />;
   }
   return (
-    <Field label={q.label} required={q.required} error={error}>
+    <Field label={q.label} required={q.required} error={error} action={action}>
       {control}
     </Field>
   );
@@ -423,6 +495,8 @@ const styles = StyleSheet.create({
   requiredNote: { ...typography.caption, color: colors.semantic.danger, marginTop: spacing.xs },
   field: { gap: spacing.xs },
   label: { ...typography.bodyMedium, color: colors.text },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  labelText: { flexShrink: 1 },
   star: { color: colors.semantic.danger },
   hint: { ...typography.caption, color: colors.neutral[600] },
   error: { ...typography.caption, color: colors.semantic.danger },

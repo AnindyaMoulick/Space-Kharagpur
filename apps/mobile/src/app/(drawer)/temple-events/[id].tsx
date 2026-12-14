@@ -8,9 +8,11 @@ import { RemoteImage } from "../../../components/homeContent/RemoteImage";
 import { FormButton } from "../../../components/homeContent/formParts";
 import { eventWhen } from "../../../components/home/HomeEventsSection";
 import { confirmDestructive } from "../../../utils/confirm";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 /** Event detail: image (tap to zoom), title, date/time, full description. */
 export default function HomeEventDetailScreen() {
+  const refreshControl = usePullToRefresh();
   const styles = useThemedStyles(makeStyles);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isAdmin } = useProfile();
@@ -39,7 +41,7 @@ export default function HomeEventDetailScreen() {
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} refreshControl={refreshControl}>
       {event.image_url ? (
         <Pressable
           onPress={() => router.push({ pathname: "/image-viewer", params: { uri: event.image_url as string, title: event.title } })}

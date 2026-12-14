@@ -15,6 +15,7 @@ import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../utils/confirm";
 import { useTrackPlayer } from "../../hooks/useTrackPlayer";
 import { NowPlayingBar } from "../NowPlayingBar";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 /**
  * The "Audio" half of the Classes screen (see ../../app/(drawer)/classes/index.tsx).
@@ -27,6 +28,7 @@ import { NowPlayingBar } from "../NowPlayingBar";
  * all sit inside the one folder mirroring that playlist.
  */
 export function AudioTab() {
+  const refreshControl = usePullToRefresh();
   const canManage = useCan().can("manage_classes");
   const { data: folders, isLoading: foldersLoading, error: foldersError } = useAudioFolders();
   const { data: tracks, isLoading: tracksLoading, error: tracksError } = useAudioTracks();
@@ -114,7 +116,7 @@ export function AudioTab() {
         </View>
       ) : null}
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
         {isEmpty ? (
           <View style={styles.centered}>
             <Text style={typography.body}>No audio yet.</Text>

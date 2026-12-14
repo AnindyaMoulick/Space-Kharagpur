@@ -14,6 +14,7 @@ import { CONTENT_MAX_WIDTH, useDailySevaLayout } from "../../hooks/useDailySevaL
 import { useToast } from "../../hooks/useToast";
 import { ToastBanner } from "../ToastBanner";
 import { SevaCard } from "./SevaCard";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 /**
  * Every seva the devotee currently holds a slot for, today onward. Past
@@ -21,6 +22,7 @@ import { SevaCard } from "./SevaCard";
  * seva_date >= current_date) — a day that's gone isn't a reservation.
  */
 export function MyBookingsTab() {
+  const refreshControl = usePullToRefresh();
   const layout = useDailySevaLayout();
   const canManage = useCan().can("manage_seva");
   const { data: bookings, isLoading, error } = useMyDailySevaBookings();
@@ -73,6 +75,7 @@ export function MyBookingsTab() {
   return (
     <View style={styles.container}>
       <FlatList
+        refreshControl={refreshControl}
         data={bookings ?? []}
         keyExtractor={(item) => item.booking_id}
         style={styles.list}

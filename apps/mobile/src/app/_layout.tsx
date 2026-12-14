@@ -9,7 +9,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { radii, spacing, typography, useAppFonts } from "@space-kharagpur/ui";
-import { signOut, useProfile, useSession } from "@space-kharagpur/api";
+import { signOut, useLiveUpdates, useProfile, useSession } from "@space-kharagpur/api";
 import { usePushNotifications } from "../hooks/usePushNotifications";
 import { WelcomeOverlay } from "../components/WelcomeOverlay";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -108,6 +108,9 @@ function RootNavigator() {
   // the right screen when one is tapped. Lives here because it has to run
   // whichever screen is open.
   usePushNotifications(session, Boolean(session) && !isLoading && !isRemoved);
+  // Admin changes show on every phone within about a second, and screens
+  // refetch when the app comes back from the background.
+  useLiveUpdates(!isRemoved);
 
   // Splash is already hidden by this point (gated on session/fonts only,
   // not the devotees-row fetch) — a brief blank frame here is preferable to

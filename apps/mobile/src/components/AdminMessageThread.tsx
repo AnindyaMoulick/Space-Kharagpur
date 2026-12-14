@@ -1,17 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
-  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
-  type KeyboardEvent,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
-import Svg, { Path } from "react-native-svg";
 import {
   formatDevoteeDisplayName,
   newMessageId,
@@ -23,6 +20,8 @@ import {
   type AdminMessage,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { useKeyboardOverlap } from "./keyboard";
+import { SEND_BUTTON_SIZE, SendButton } from "./SendButton";
 
 type DeliveryStatus = "sending" | "sent" | "failed";
 type ChatRow = AdminMessage & { status: DeliveryStatus };
@@ -51,7 +50,7 @@ export function AdminMessageThread({ devoteeId }: { devoteeId: string }) {
   const [pending, setPending] = useState<PendingMessage[]>([]);
   const [focused, setFocused] = useState(false);
   const listRef = useRef<FlatList<ChatRow>>(null);
-  const { frameRef, keyboardPad, measureFrame } = useKeyboardPad();
+  const { frameRef, keyboardPad, measureFrame } = useKeyboardOverlap();
 
   // Subscribed only while this screen is the one on show.
   useFocusEffect(
@@ -161,62 +160,9 @@ export function AdminMessageThread({ devoteeId }: { devoteeId: string }) {
           submitBehavior="newline"
           accessibilityLabel="Message"
         />
-        <Pressable
-          style={({ pressed }) => [styles.sendButton, pressed && styles.sendButtonPressed, !canSend && styles.sendButtonDisabled]}
-          onPress={handleSend}
-          disabled={!canSend}
-          hitSlop={4}
-          accessibilityRole="button"
-          accessibilityLabel="Send message"
-          accessibilityState={{ disabled: !canSend }}
-        >
-          <SendArrow />
-        </Pressable>
+        <SendButton onPress={handleSend} disabled={!canSend} />
       </View>
     </View>
-  );
-}
-
-/**
- * How far the keyboard overlaps the chat screen, as bottom padding for it.
- * The screen's real bottom edge on the phone is measured (on layout and
- * whenever the keyboard moves) and compared with the keyboard's top edge, so
- * the result is right whether or not Android also shrinks the window for the
- * keyboard: if it does, the screen's bottom already sits above the keyboard
- * and the padding comes out as 0.
- */
-function useKeyboardPad() {
-  const frameRef = useRef<View>(null);
-  const [keyboardTop, setKeyboardTop] = useState<number | null>(null);
-  const [screenBottom, setScreenBottom] = useState<number | null>(null);
-
-  const measure = useCallback(() => {
-    frameRef.current?.measureInWindow((_x, y, _width, height) => setScreenBottom(y + height));
-  }, []);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const show = Keyboard.addListener(showEvent, (event: KeyboardEvent) => {
-      setKeyboardTop(event.endCoordinates.screenY);
-      measure();
-    });
-    const hide = Keyboard.addListener(hideEvent, () => setKeyboardTop(null));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, [measure]);
-
-  const keyboardPad = keyboardTop === null || screenBottom === null ? 0 : Math.max(0, screenBottom - keyboardTop);
-  return { frameRef, keyboardPad, measureFrame: measure };
-}
-
-function SendArrow() {
-  return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill={colors.card}>
-      <Path d="M3.4 20.4 21.85 12.48a.5.5 0 0 0 0-.92L3.4 3.6a.5.5 0 0 0-.69.58L4.9 11l9.1 1-9.1 1-2.19 6.82a.5.5 0 0 0 .69.58z" />
-    </Svg>
   );
 }
 
@@ -250,8 +196,6 @@ function MessageBubble({ row, isMine, onRetry }: { row: ChatRow; isMine: boolean
     </View>
   );
 }
-
-const SEND_SIZE = 48;
 
 const styles = StyleSheet.create({
   container: {
@@ -345,26 +289,12 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.text,
     backgroundColor: colors.background,
-    borderRadius: SEND_SIZE / 2,
+    borderRadius: SEND_BUTTON_SIZE / 2,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
-    minHeight: SEND_SIZE,
+    minHeight: SEND_BUTTON_SIZE,
     // About 5 lines, then it scrolls inside.
     maxHeight: 23 * 5 + spacing.md * 2,
-  },
-  sendButton: {
-    width: SEND_SIZE,
-    height: SEND_SIZE,
-    borderRadius: SEND_SIZE / 2,
-    backgroundColor: colors.saffron[500],
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sendButtonPressed: {
-    backgroundColor: colors.saffron[600],
-  },
-  sendButtonDisabled: {
-    opacity: 0.45,
   },
 });

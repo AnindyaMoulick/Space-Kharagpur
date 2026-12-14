@@ -2,8 +2,10 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { useNotifications } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 export default function NotificationsScreen() {
+  const refreshControl = usePullToRefresh();
   const { data: notifications, isLoading, error } = useNotifications();
 
   if (isLoading) {
@@ -26,6 +28,7 @@ export default function NotificationsScreen() {
 
   return (
     <FlatList
+      refreshControl={refreshControl}
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={notifications}

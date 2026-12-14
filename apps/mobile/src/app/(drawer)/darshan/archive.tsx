@@ -14,6 +14,7 @@ import { useDarshanArchive, todayDateString, type Darshan, type DarshanSlot } fr
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { SLOT_LABELS, SLOT_ORDER } from "../../../constants/darshan";
 import { DarshanThumb } from "../../../components/darshan/DarshanImage";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 const COLUMNS = 3;
 const GAP = spacing.sm;
@@ -28,6 +29,7 @@ const TILE_FRACTION = 0.3;
 type DateMode = "all" | "month" | "date";
 
 export default function DarshanArchiveScreen() {
+  const refreshControl = usePullToRefresh();
   const { width } = useWindowDimensions();
   const tileSize = Math.floor(width * TILE_FRACTION);
   const [mode, setMode] = useState<DateMode>("all");
@@ -119,6 +121,7 @@ export default function DarshanArchiveScreen() {
         </View>
       ) : (
         <FlatList
+          refreshControl={refreshControl}
           data={items}
           key={COLUMNS}
           numColumns={COLUMNS}

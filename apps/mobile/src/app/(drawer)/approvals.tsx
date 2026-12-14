@@ -11,8 +11,10 @@ import {
   useCan,
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 export default function ApprovalsScreen() {
+  const refreshControl = usePullToRefresh();
   const canManage = useCan().can("manage_seva");
   const { data: pending, isLoading, error } = usePendingVolunteers();
   const { data: services } = useServices();
@@ -54,6 +56,7 @@ export default function ApprovalsScreen() {
 
   return (
     <FlatList
+      refreshControl={refreshControl}
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={pending}

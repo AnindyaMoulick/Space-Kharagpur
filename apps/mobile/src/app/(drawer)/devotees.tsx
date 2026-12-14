@@ -10,6 +10,7 @@ import {
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { ManageDevoteeModal } from "../../components/devotees/ManageDevoteeModal";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 // Non-admin: name and photo only. Admin: full directory detail (age,
 // gender, email) alongside them. This is a UI-only gate — the
@@ -28,6 +29,7 @@ function devoteeDetailLine(item: Devotee): string | null {
 // list. Managing devotees is admin-only by design, not a grantable
 // permission; the database enforces that as well.
 export default function DevoteesScreen() {
+  const refreshControl = usePullToRefresh();
   const { isAdmin, devotee: me } = useProfile();
   const { data: allDevotees, isLoading, error } = useDevotees();
   const grants = useAllDevoteePermissions(isAdmin);
@@ -65,6 +67,7 @@ export default function DevoteesScreen() {
   return (
     <>
     <FlatList
+      refreshControl={refreshControl}
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={devotees}

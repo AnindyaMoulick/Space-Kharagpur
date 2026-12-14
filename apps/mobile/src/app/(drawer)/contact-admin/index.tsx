@@ -4,6 +4,7 @@ import { formatDevoteeDisplayName, useDevotee, useAllThreads, useProfile } from 
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { AdminMessageThread } from "../../../components/AdminMessageThread";
 import type { ThreadSummary } from "@space-kharagpur/api";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 export default function ContactAdminScreen() {
   const { devotee, isAdmin } = useProfile();
@@ -17,6 +18,7 @@ export default function ContactAdminScreen() {
 }
 
 function AdminInbox() {
+  const refreshControl = usePullToRefresh();
   const { data: threads, isLoading, error } = useAllThreads();
 
   if (isLoading) {
@@ -39,6 +41,7 @@ function AdminInbox() {
 
   return (
     <FlatList
+      refreshControl={refreshControl}
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={threads}

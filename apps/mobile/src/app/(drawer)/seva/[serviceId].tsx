@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "../../../components/keyboard";
+import { SendButton } from "../../../components/SendButton";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
 import {
   useAddServiceComment,
@@ -23,10 +24,12 @@ import {
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { CommentRow } from "../../../components/CommentRow";
 import { buildCommentThread } from "../../../components/commentThread";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 type ApplyState = "admin" | "closed" | "apply-confirm" | "apply-request" | "apply-pending" | "already-applied";
 
 export default function ServiceDetailScreen() {
+  const refreshControl = usePullToRefresh();
   const { serviceId } = useLocalSearchParams<{ serviceId: string }>();
   const { devotee } = useProfile();
   const canManage = useCan().can("manage_seva");
@@ -140,6 +143,7 @@ export default function ServiceDetailScreen() {
         }}
       />
       <FlatList
+        refreshControl={refreshControl}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         data={canComment ? threadItems : []}
@@ -189,13 +193,7 @@ export default function ServiceDetailScreen() {
             onChangeText={setMessage}
             multiline
           />
-          <Pressable
-            style={({ pressed }) => [styles.sendButton, pressed && styles.sendButtonPressed]}
-            onPress={handleSendComment}
-            disabled={addComment.isPending || !message.trim()}
-          >
-            <Text style={styles.sendButtonText}>Send</Text>
-          </Pressable>
+          <SendButton onPress={handleSendComment} disabled={addComment.isPending || !message.trim()} />
         </View>
       )}
     </KeyboardAvoidingView>
@@ -348,7 +346,9 @@ const styles = StyleSheet.create({
   composer: {
     flexDirection: "row",
     gap: spacing.sm,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.neutral[200],
     backgroundColor: colors.card,
@@ -359,22 +359,11 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.text,
     backgroundColor: colors.background,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    maxHeight: 100,
-  },
-  sendButton: {
-    backgroundColor: colors.saffron[500],
-    borderRadius: radii.md,
+    borderRadius: 24,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  sendButtonPressed: {
-    backgroundColor: colors.saffron[600],
-  },
-  sendButtonText: {
-    ...typography.bodyMedium,
-    color: colors.card,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    minHeight: 48,
+    maxHeight: 23 * 5 + spacing.md * 2,
   },
 });

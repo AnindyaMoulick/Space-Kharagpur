@@ -34,6 +34,7 @@ import { QuickActionCircle } from "../../components/home/QuickActionCircle";
 import { SectionHeader } from "../../components/home/SectionHeader";
 import { Shelf, SHELF_EDGE, useShelfCardWidth } from "../../components/home/Shelf";
 import { SocialRow } from "../../components/home/SocialRow";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 /**
  * Home is one vertical scroll of stacked "shelf" sections, in the order the
@@ -45,6 +46,7 @@ import { SocialRow } from "../../components/home/SocialRow";
  * these don't cover, the shape belongs in components/home/, not inline.
  */
 export default function HomeScreen() {
+  const refreshControl = usePullToRefresh();
   const { devotee } = useProfile();
   const { canAny } = useCan();
   const { data: todayDarshans } = useTodayDarshans();
@@ -75,6 +77,7 @@ export default function HomeScreen() {
 
   return (
     <ScrollView
+      refreshControl={refreshControl}
       style={styles.screen}
       contentContainerStyle={styles.content}
       stickyHeaderIndices={[0]}

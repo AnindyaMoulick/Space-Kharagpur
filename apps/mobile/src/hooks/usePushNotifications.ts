@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { Alert, Platform } from "react-native";
 import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
-import { useRegisterPushToken, type PushPlatform } from "@space-kharagpur/api";
+import { refreshForPush, useRegisterPushToken, type PushPlatform } from "@space-kharagpur/api";
 
 /** Android channel the send-push edge function targets. Keep in sync. */
 export const TEMPLE_UPDATES_CHANNEL = "temple-updates";
@@ -28,7 +29,7 @@ async function createChannels() {
   // Notices, announcements, events, programs and chat (heads-up + sound).
   await Notifications.setNotificationChannelAsync(TEMPLE_UPDATES_CHANNEL, {
     name: "Temple Updates",
-    description: "Notices, announcements, events, programs and Contact Admin messages",
+    description: "Seva, Daily Seva, notices, announcements, events, programs and messages",
     importance: Notifications.AndroidImportance.HIGH,
     sound: "default",
     vibrationPattern: [0, 250, 250, 250],
@@ -48,7 +49,7 @@ function explainFirst(): Promise<boolean> {
   return new Promise((resolve) => {
     Alert.alert(
       "Turn on notifications?",
-      "Get notices, announcements, events, programs and replies from the temple admins as soon as they're posted.",
+      "Get new Seva and Daily Seva, notices, announcements, events, programs and replies from the temple admins as soon as they're posted.",
       [
         { text: "Not now", style: "cancel", onPress: () => resolve(false) },
         { text: "Continue", onPress: () => resolve(true) },
@@ -72,8 +73,10 @@ async function ensurePermission(): Promise<boolean> {
 }
 
 type PushData = {
-  type?: "notice" | "announcement" | "event" | "program" | "chat";
+  type?: "notice" | "announcement" | "event" | "program" | "chat" | "seva" | "daily_seva";
   id?: string;
+  /** Daily Seva: the day it is on (YYYY-MM-DD). */
+  date?: string;
   imageUrl?: string;
   title?: string;
   devoteeId?: string;
@@ -89,7 +92,14 @@ function openFromNotification(data: PushData) {
       return;
     case "announcement":
       if (data.imageUrl) router.push({ pathname: "/image-viewer", params: { uri: data.imageUrl, title: data.title ?? "" } });
-      else router.push("/announcements");
+      else router.push({ pathname: "/announcements", params: data.id ? { id: data.id } : {} });
+      return;
+    case "seva":
+      if (data.id) router.push({ pathname: "/seva/[serviceId]", params: { serviceId: data.id } });
+      else router.push("/seva");
+      return;
+    case "daily_seva":
+      router.push({ pathname: "/daily-seva", params: data.date ? { date: data.date } : {} });
       return;
     case "event":
       if (data.id) router.push({ pathname: "/temple-events/[id]", params: { id: data.id } });
@@ -122,6 +132,7 @@ function openFromNotification(data: PushData) {
  */
 export function usePushNotifications(session: Session | null, ready: boolean) {
   const registerToken = useRegisterPushToken();
+  const queryClient = useQueryClient();
   const lastResponse = Notifications.useLastNotificationResponse();
   const handledResponseId = useRef<string | null>(null);
   const userId = session?.user.id;
@@ -158,6 +169,17 @@ export function usePushNotifications(session: Session | null, ready: boolean) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- registerToken is a new object every render; only re-run per signed-in user
   }, [userId]);
 
+  // A push arriving (app open or in the background) means new content:
+  // refetch it now, so it is already on screen when the user looks. The
+  // live-updates broadcast normally gets there first; this is the backup.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const subscription = Notifications.addNotificationReceivedListener((notification) => {
+      refreshForPush(queryClient, (notification.request.content.data as PushData | undefined)?.type);
+    });
+    return () => subscription.remove();
+  }, [queryClient]);
+
   useEffect(() => {
     if (!ready || !lastResponse) return;
     if (lastResponse.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -166,6 +188,8 @@ export function usePushNotifications(session: Session | null, ready: boolean) {
     handledResponseId.current = responseId;
     // So a later restart doesn't open the same screen again.
     Notifications.clearLastNotificationResponse();
-    openFromNotification((lastResponse.notification.request.content.data ?? {}) as PushData);
-  }, [ready, lastResponse]);
+    const data = (lastResponse.notification.request.content.data ?? {}) as PushData;
+    refreshForPush(queryClient, data.type);
+    openFromNotification(data);
+  }, [ready, lastResponse, queryClient]);
 }

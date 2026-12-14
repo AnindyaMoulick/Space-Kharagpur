@@ -13,8 +13,10 @@ import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../../utils/confirm";
 import { useTrackPlayer } from "../../../../hooks/useTrackPlayer";
 import { NowPlayingBar } from "../../../../components/NowPlayingBar";
+import { usePullToRefresh } from "../../../../hooks/usePullToRefresh";
 
 export default function AudioFolderScreen() {
+  const refreshControl = usePullToRefresh();
   const canManage = useCan().can("manage_classes");
   const { folderId } = useLocalSearchParams<{ folderId: string }>();
   const { data: folder, isLoading: folderLoading, error: folderError } = useAudioFolder(folderId);
@@ -74,7 +76,7 @@ export default function AudioFolderScreen() {
         </View>
       ) : null}
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
         {folderTracks.length === 0 ? (
           <View style={styles.centered}>
             <Text style={typography.body}>No audio in this folder yet.</Text>

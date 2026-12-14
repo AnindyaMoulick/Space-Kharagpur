@@ -3,12 +3,14 @@ import { router } from "expo-router";
 import { useFavoriteDarshans, useProfile, type Darshan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { DarshanThumb } from "../../../components/darshan/DarshanImage";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 const COLUMNS = 3;
 const GAP = spacing.sm;
 const TILE_SIZE = (Dimensions.get("window").width - spacing.lg * 2 - GAP * (COLUMNS - 1)) / COLUMNS;
 
 export default function DarshanFavoritesScreen() {
+  const refreshControl = usePullToRefresh();
   const { devotee } = useProfile();
   const { data, isLoading, error } = useFavoriteDarshans(devotee?.id);
 
@@ -43,6 +45,7 @@ export default function DarshanFavoritesScreen() {
 
   return (
     <FlatList
+      refreshControl={refreshControl}
       data={data}
       numColumns={COLUMNS}
       keyExtractor={(item) => item.id}

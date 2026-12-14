@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMyDailySevaBookings } from "@space-kharagpur/api";
@@ -24,7 +25,20 @@ type DailySevaTab = "schedule" | "bookings";
 export default function DailySevaScreen() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<DailySevaTab>("schedule");
-  const [selectedDate, setSelectedDate] = useState(() => toDateKey(new Date()));
+  // A tapped "Today's Daily Seva" notification opens on that seva's day.
+  const { date: linkedDate } = useLocalSearchParams<{ date?: string }>();
+  const [selectedDate, setSelectedDate] = useState(() =>
+    linkedDate && /^\d{4}-\d{2}-\d{2}$/.test(linkedDate) ? linkedDate : toDateKey(new Date()),
+  );
+  // A second notification tap while the screen is open changes the param.
+  const [seenLinkedDate, setSeenLinkedDate] = useState(linkedDate);
+  if (linkedDate !== seenLinkedDate) {
+    setSeenLinkedDate(linkedDate);
+    if (linkedDate && /^\d{4}-\d{2}-\d{2}$/.test(linkedDate)) {
+      setSelectedDate(linkedDate);
+      setActiveTab("schedule");
+    }
+  }
   // Only for the tab-bar count — the tab itself owns the real list.
   const { data: bookings } = useMyDailySevaBookings();
   const bookingCount = bookings?.length ?? 0;

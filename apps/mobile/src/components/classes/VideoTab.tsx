@@ -22,6 +22,7 @@ import { useToast } from "../../hooks/useToast";
 import { VideoCard } from "./VideoCard";
 import { useVideoProgressMap } from "../../utils/videoProgress";
 import { formatPublishedAt } from "../../utils/videoFormat";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 /**
  * The "Videos" half of the Classes screen (see ../../app/(drawer)/classes/index.tsx).
@@ -43,6 +44,7 @@ import { formatPublishedAt } from "../../utils/videoFormat";
  * colours.
  */
 export function VideoTab() {
+  const refreshControl = usePullToRefresh();
   const { devotee } = useProfile();
   const canManage = useCan().can("manage_classes");
   const setClassNotifications = useSetClassNotificationsEnabled();
@@ -252,7 +254,7 @@ export function VideoTab() {
           reverse-chronological feed genuinely fits: results span every
           section, so section grouping would say nothing here. */}
       {isSearching ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
           {search.isLoading ? <Text style={styles.note}>Searching…</Text> : null}
           {search.error ? (
             <Text style={[styles.note, styles.noteError]}>Couldn't search.</Text>
@@ -277,7 +279,7 @@ export function VideoTab() {
           ))}
         </ScrollView>
       ) : (
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
         {!hasAnything ? (
           <View style={styles.centered}>
             <Text style={styles.note}>No classes yet.</Text>

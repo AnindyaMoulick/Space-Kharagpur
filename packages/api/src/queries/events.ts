@@ -277,7 +277,35 @@ export function useSaveFormList() {
       });
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventsKeys.settings }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: eventsKeys.settings });
+      queryClient.invalidateQueries({ queryKey: ["public-form"] });
+    },
+  });
+}
+
+/**
+ * Replaces the options of one choice/dropdown question on a form, found by
+ * the form's public slug. Admin-only (forms RLS: manage_events).
+ */
+export function useSaveQuestionOptions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ slug, questionId, options }: { slug: string; questionId: string; options: string[] }) => {
+      const { data: form, error } = await supabase
+        .from("forms")
+        .select("id, questions")
+        .eq("slug", slug.toLowerCase())
+        .single();
+      if (error) throw error;
+      const questions = (form.questions as FormQuestion[]).map((q) => (q.id === questionId ? { ...q, options } : q));
+      const { error: updateError } = await supabase.from("forms").update({ questions }).eq("id", form.id);
+      if (updateError) throw updateError;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["public-form"] });
+      queryClient.invalidateQueries({ queryKey: eventsKeys.allForms });
+    },
   });
 }
 

@@ -16,6 +16,7 @@ import { ToastBanner } from "../ToastBanner";
 import { AddSevaModal } from "./AddSevaModal";
 import { DateRibbon } from "./DateRibbon";
 import { SevaCard } from "./SevaCard";
+import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 
 type Props = {
   selectedDate: string;
@@ -31,6 +32,7 @@ type Props = {
  * scheduled then", and for an admin the empty state is where they'd tap Add.
  */
 export function ScheduleTab({ selectedDate, onSelectDate }: Props) {
+  const refreshControl = usePullToRefresh();
   const layout = useDailySevaLayout();
   const canManage = useCan().can("manage_seva");
   const { data: sevas, isLoading, error } = useSevasForDate(selectedDate);
@@ -100,6 +102,7 @@ export function ScheduleTab({ selectedDate, onSelectDate }: Props) {
           on its sibling. */}
       <View style={styles.listWrapper}>
         <SectionList
+          refreshControl={refreshControl}
           sections={sections}
           keyExtractor={(item) => item.id}
           style={styles.list}

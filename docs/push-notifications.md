@@ -1,7 +1,7 @@
 # Push notifications
 
-A push goes out when an admin creates a Notice, Announcement, Event or
-Program, and for Contact Admin chat messages. The app never sends a push
+A push goes out when an admin creates a Seva, Daily Seva, Notice,
+Announcement, Event or Program, and for Contact Admin chat messages. The app never sends a push
 itself; the database does it.
 
 ## How it works
@@ -29,9 +29,11 @@ itself; the database does it.
 | Item | Title | Body | Who | Tap opens |
 |---|---|---|---|---|
 | Notice | New Notice | first line | everyone (or the one recipient of a personal notice) | that notice |
-| Announcement | New Announcement | title or first line; poster as big picture | everyone | full poster (or Announcements) |
+| Announcement | New Announcement | title – text preview; poster as big picture | everyone | full poster (or Announcements) |
 | Event | New Event: {title} | date, time – short description; image | everyone | event detail |
-| Program | Upcoming Program: {title} | Every Sunday, 6:30 PM · venue | everyone | Programs |
+| Program | New Announcement | {title} – Every Sunday, 6:30 PM · venue | everyone | Programs |
+| Seva | New Seva Added | {title} – details preview | everyone | that Seva |
+| Daily Seva | Today's Daily Seva | {title} – date, time | everyone | Daily Seva on that day |
 | Chat, devotee writes | New message from {name} | preview | admins | that conversation |
 | Chat, admin replies | Reply from Temple Admin | preview | that devotee only | their conversation |
 
@@ -72,3 +74,14 @@ delay or drop notifications for apps they've put to sleep. Settings shows
 these phones a one-time tip: turn on Autostart and set the battery saver to
 "No restrictions". When notifications are off, Settings also shows a "Turn on
 notifications" banner.
+
+## Live updates
+
+`supabase/migrations/2026-12-18-seva-push-and-live-updates.sql` adds a
+statement-level trigger on every content table that sends a Realtime
+broadcast `{table, op}` on the public topic `live-updates`. The app
+(`useLiveUpdates` in `packages/api`) refetches whatever shows that table, so
+admin changes appear on every phone within about a second. Screens also
+refetch when the app returns from the background, when a push arrives, and
+on pull-to-refresh. The same migration adds the Seva and Daily Seva push
+triggers; redeploy `send-push` after running it.

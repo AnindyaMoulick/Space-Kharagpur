@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   istToday,
   splitAnnouncements,
@@ -44,6 +44,32 @@ export default function AnnouncementsScreen() {
   const lists = useMemo(() => splitAnnouncements(data ?? []), [data]);
   const items = lists[tab];
 
+  // Opened from a notification: show that announcement's tab, scroll to it
+  // and outline it.
+  const { id: focusId } = useLocalSearchParams<{ id?: string }>();
+  const listRef = useRef<FlatList<Announcement>>(null);
+  const scrolledTo = useRef<string | null>(null);
+  const focusTab: Tab | null = !focusId
+    ? null
+    : lists.current.some((a) => a.id === focusId)
+      ? "current"
+      : lists.past.some((a) => a.id === focusId)
+        ? "past"
+        : null;
+  const [switchedFor, setSwitchedFor] = useState<string | null>(null);
+  if (focusId && focusTab && switchedFor !== focusId) {
+    setSwitchedFor(focusId);
+    setTab(focusTab);
+  }
+  useEffect(() => {
+    if (!focusId || focusTab !== tab || scrolledTo.current === focusId) return;
+    const index = lists[tab].findIndex((a) => a.id === focusId);
+    if (index < 0) return;
+    scrolledTo.current = focusId;
+    const timer = setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: true }), 300);
+    return () => clearTimeout(timer);
+  }, [focusId, focusTab, lists, tab]);
+
   const onDelete = async (item: Announcement) => {
     const ok = await confirmDestructive(
       "Delete announcement?",
@@ -63,7 +89,11 @@ export default function AnnouncementsScreen() {
     <View style={styles.screen}>
       <TabSwitch value={tab} tabs={TABS} onChange={setTab} />
       <FlatList
+        ref={listRef}
         data={items}
+        onScrollToIndexFailed={({ averageItemLength, index }) =>
+          listRef.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })
+        }
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         refreshing={isRefetching}
@@ -84,7 +114,7 @@ export default function AnnouncementsScreen() {
         renderItem={({ item }) => {
           const imageUrl = item.image_url;
           return (
-            <View style={styles.row}>
+            <View style={[styles.row, item.id === focusId && { borderColor: theme.accent, borderWidth: 2 }]}>
               <Pressable
                 style={({ pressed }) => [
                   styles.rowMain,

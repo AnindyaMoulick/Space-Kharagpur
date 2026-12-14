@@ -1,8 +1,10 @@
 import { FlatList, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useYatras } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 export default function YatrasScreen() {
+  const refreshControl = usePullToRefresh();
   const { data: yatras, isLoading, error } = useYatras();
 
   if (isLoading) {
@@ -23,6 +25,7 @@ export default function YatrasScreen() {
 
   return (
     <FlatList
+      refreshControl={refreshControl}
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={yatras}

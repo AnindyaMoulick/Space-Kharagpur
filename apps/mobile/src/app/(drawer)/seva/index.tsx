@@ -3,8 +3,10 @@ import { Link } from "expo-router";
 import { useDeleteService, useServices, type Service, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../utils/confirm";
+import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
 export default function SevaListScreen() {
+  const refreshControl = usePullToRefresh();
   const canManage = useCan().can("manage_seva");
   const { data: services, isLoading, error } = useServices();
   const deleteService = useDeleteService();
@@ -45,6 +47,7 @@ export default function SevaListScreen() {
 
   return (
     <FlatList
+      refreshControl={refreshControl}
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={services}
