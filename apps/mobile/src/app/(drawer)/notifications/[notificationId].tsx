@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -23,6 +24,11 @@ import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { CommentRow } from "../../../components/CommentRow";
 import { buildCommentThread } from "../../../components/commentThread";
 import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
+
+/** The typed text stays in the box, so the user can just tap Send again. */
+function showSendError(error: unknown) {
+  Alert.alert("Couldn't send your reply", error instanceof Error ? error.message : "Please check your connection and try again.");
+}
 
 export default function NotificationDetailScreen() {
   const refreshControl = usePullToRefresh();
@@ -65,7 +71,7 @@ export default function NotificationDetailScreen() {
     if (!devotee || !message.trim()) return;
     addComment.mutate(
       { notificationId: notification.id, devoteeId: devotee.id, message: message.trim() },
-      { onSuccess: () => setMessage("") },
+      { onSuccess: () => setMessage(""), onError: showSendError },
     );
   };
 
@@ -88,6 +94,7 @@ export default function NotificationDetailScreen() {
           setReplyText("");
           setReplyingToId(null);
         },
+        onError: showSendError,
       },
     );
   };
