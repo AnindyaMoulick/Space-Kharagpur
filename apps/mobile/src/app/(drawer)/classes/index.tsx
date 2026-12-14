@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useAudioTracks, useCan } from "@space-kharagpur/api";
 import { radii, spacing, typography } from "@space-kharagpur/ui";
 import { PlaylistsHome } from "../../../components/classes/youtube/PlaylistsHome";
 import { useThemedStyles } from "../../../theme/ThemeProvider";
@@ -21,10 +22,26 @@ const TABS: Array<{ key: ClassesTab; label: string }> = [
  * Videos come straight from the channel's YouTube playlists
  * (constants/youtubePlaylists.ts), so new uploads appear without an app
  * update.
+ *
+ * The Audio tab (and with it the tab bar) only shows once at least one
+ * track exists, so users never land on an empty tab. Admins always see it,
+ * since that is where they upload the first track.
  */
 export default function ClassesScreen() {
   const styles = useThemedStyles(makeStyles);
-  const [activeTab, setActiveTab] = useState<ClassesTab>("video");
+  const [selectedTab, setSelectedTab] = useState<ClassesTab>("video");
+  const canManage = useCan().can("manage_classes");
+  const { data: tracks } = useAudioTracks();
+  const showAudio = canManage || (tracks?.length ?? 0) > 0;
+  const activeTab: ClassesTab = showAudio ? selectedTab : "video";
+
+  if (!showAudio) {
+    return (
+      <View style={styles.container}>
+        <PlaylistsHome />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -34,7 +51,7 @@ export default function ClassesScreen() {
           return (
             <Pressable
               key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
+              onPress={() => setSelectedTab(tab.key)}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
               style={({ pressed }) => [
