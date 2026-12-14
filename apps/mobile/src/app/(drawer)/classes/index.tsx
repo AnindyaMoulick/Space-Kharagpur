@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
-import { VideoTab } from "../../../components/classes/VideoTab";
+import { radii, spacing, typography } from "@space-kharagpur/ui";
+import { PlaylistsHome } from "../../../components/classes/youtube/PlaylistsHome";
+import { useThemedStyles } from "../../../theme/ThemeProvider";
+import type { AppTheme } from "../../../theme/themes";
 import { AudioTab } from "../../../components/classes/AudioTab";
 
 type ClassesTab = "video" | "audio";
@@ -16,11 +18,12 @@ const TABS: Array<{ key: ClassesTab; label: string }> = [
  * are components on this one screen rather than pushed routes, so switching
  * between them is instant and doesn't stack a back arrow between them.
  *
- * Opening this screen does *not* pull the channel. The YouTube sync runs
- * only when an admin taps "Sync now" on the Video tab, so this screen costs
- * the same two small queries whether a devotee or an admin opens it.
+ * Videos come straight from the channel's YouTube playlists
+ * (constants/youtubePlaylists.ts), so new uploads appear without an app
+ * update.
  */
 export default function ClassesScreen() {
+  const styles = useThemedStyles(makeStyles);
   const [activeTab, setActiveTab] = useState<ClassesTab>("video");
 
   return (
@@ -50,7 +53,7 @@ export default function ClassesScreen() {
           unmounted, so switching tabs keeps each side's scroll position and
           section filter — and, on Audio, doesn't cut off a playing track. */}
       <View style={[styles.tabPanel, activeTab !== "video" && styles.tabPanelHidden]}>
-        <VideoTab />
+        <PlaylistsHome />
       </View>
       <View style={[styles.tabPanel, activeTab !== "audio" && styles.tabPanelHidden]}>
         <AudioTab />
@@ -59,42 +62,42 @@ export default function ClassesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: AppTheme) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.neutral[50],
+    backgroundColor: t.background,
   },
   tabBar: {
     flexDirection: "row",
     gap: spacing.sm,
     padding: spacing.md,
-    backgroundColor: colors.neutral[0],
+    backgroundColor: t.surface,
     borderBottomWidth: 1,
-    borderBottomColor: colors.neutral[200],
+    borderBottomColor: t.divider,
   },
   tab: {
     flex: 1,
     paddingVertical: spacing.md,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.neutral[200],
-    backgroundColor: colors.neutral[0],
+    borderColor: t.divider,
+    backgroundColor: t.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   tabActive: {
-    backgroundColor: colors.saffron[500],
-    borderColor: colors.saffron[500],
+    backgroundColor: t.button,
+    borderColor: t.button,
   },
   tabPressed: {
-    backgroundColor: colors.neutral[100],
+    backgroundColor: t.surfaceMuted,
   },
   tabLabel: {
     ...typography.bodyMedium,
-    color: colors.neutral[600],
+    color: t.textSecondary,
   },
   tabLabelActive: {
-    color: colors.neutral[0],
+    color: t.buttonText,
   },
   tabPanel: {
     flex: 1,

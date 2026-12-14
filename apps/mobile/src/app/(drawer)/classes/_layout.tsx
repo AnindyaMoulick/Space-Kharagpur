@@ -75,6 +75,9 @@ export default function ClassesLayout() {
       {/* Throwaway — work order item 7. Delete with the route once the
           custom player ships or the phase is rescoped. */}
       <Stack.Screen name="video/bridge-test" options={{ ...videoScreenOptions, title: "BRIDGE TEST" }} />
+      {/* YouTube playlists (Videos tab): title set from the playlist. */}
+      <Stack.Screen name="playlist/[playlistId]" options={{ title: "" }} />
+      <Stack.Screen name="watch/[videoId]" options={{ title: "" }} />
       <Stack.Screen name="audio/create" options={{ title: "Add Audio" }} />
       <Stack.Screen name="audio/create-folder" options={{ title: "New Folder" }} />
       <Stack.Screen name="audio/[folderId]" options={{ title: "" }} />
