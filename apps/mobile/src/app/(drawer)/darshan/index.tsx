@@ -44,7 +44,7 @@ export default function DarshanScreen() {
   const position = Math.min(index, Math.max(photos.length - 1, 0));
 
   return (
-    <View style={styles.container} onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}>
+    <View style={styles.container} onLayout={(e) => setPageHeight(Math.round(e.nativeEvent.layout.height))}>
       <Stack.Screen options={{ title }} />
 
       {photos.length === 0 ? (
@@ -64,7 +64,10 @@ export default function DarshanScreen() {
             </>
           )}
         </View>
-      ) : (
+      ) : pageHeight === 0 ? null : (
+        // Rendered only once the screen's height is known: Android sizes each
+        // photo to its frame when it starts loading, so a photo started in a
+        // not-yet-measured frame would be shrunk to nothing and show black.
         <FlatList<DarshanPhoto>
           data={photos}
           horizontal
@@ -77,7 +80,7 @@ export default function DarshanScreen() {
           renderItem={({ item, index: i }) => (
             // Explicit height: a horizontal FlatList gives its rows no height
             // of their own, and the photo inside fills its parent.
-            <View style={{ width, height: pageHeight || 1 }}>
+            <View style={{ width, height: pageHeight }}>
               <ZoomableView onDismiss={leave}>
                 <DrivePhoto
                   photo={item}

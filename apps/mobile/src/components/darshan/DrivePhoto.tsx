@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { Image } from "expo-image";
 import type { DarshanPhoto } from "../../utils/driveDarshan";
 import { driveHeaders } from "../../utils/driveDarshan";
@@ -27,28 +33,45 @@ export function DrivePhoto({
   // (its link expires after a while).
   const [useOriginal, setUseOriginal] = useState(false);
   const uri = useOriginal ? photo.fullUri : photo.uri;
+  // The photo starts loading only once its frame has a real size. Android
+  // decodes to the frame's size at that moment, so a photo begun in a
+  // zero-sized frame would stay a tiny, black-looking bitmap.
+  const [hasSize, setHasSize] = useState(false);
   return (
-    <View style={style}>
+    <View
+      style={style}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 1 && height > 1) setHasSize(true);
+      }}
+    >
       {!loaded ? (
         <View style={[StyleSheet.absoluteFill, styles.center]}>
           <ActivityIndicator color={spinnerColor} />
         </View>
       ) : null}
-      <Image
-        source={{ uri, headers: driveHeaders(), cacheKey: `drive-darshan-${photo.id}` }}
-        cachePolicy="disk"
-        contentFit={contentFit}
-        transition={200}
-        recyclingKey={photo.id}
-        onLoad={() => setLoaded(true)}
-        onError={() => {
-          if (!useOriginal && photo.uri !== photo.fullUri) setUseOriginal(true);
-          else setLoaded(true);
-        }}
-        style={StyleSheet.absoluteFill}
-        accessibilityIgnoresInvertColors
-        accessibilityLabel={label}
-      />
+      {hasSize ? (
+        <Image
+          source={{
+            uri,
+            headers: driveHeaders(),
+            cacheKey: `drive-darshan-${photo.id}`,
+          }}
+          cachePolicy="disk"
+          contentFit={contentFit}
+          transition={200}
+          recyclingKey={photo.id}
+          onLoad={() => setLoaded(true)}
+          onError={() => {
+            if (!useOriginal && photo.uri !== photo.fullUri)
+              setUseOriginal(true);
+            else setLoaded(true);
+          }}
+          style={StyleSheet.absoluteFill}
+          accessibilityIgnoresInvertColors
+          accessibilityLabel={label}
+        />
+      ) : null}
     </View>
   );
 }
