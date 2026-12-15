@@ -1,6 +1,6 @@
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
-import { useDeleteService, useServices, type Service, useCan } from "@space-kharagpur/api";
+import { useDeleteService, useServices, useSevaConfirmedCounts, type Service, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { confirmDestructive } from "../../../utils/confirm";
 import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
@@ -10,6 +10,8 @@ export default function SevaListScreen() {
   const canManage = useCan().can("manage_seva");
   const { data: services, isLoading, error } = useServices();
   const deleteService = useDeleteService();
+  // Admins see how many devotees have confirmed for each seva.
+  const { data: confirmedCounts } = useSevaConfirmedCounts(canManage);
 
   const handleDelete = async (service: Service) => {
     const confirmed = await confirmDestructive(
@@ -82,6 +84,11 @@ export default function SevaListScreen() {
               {item.description ? <Text style={styles.cardDescription}>{item.description}</Text> : null}
               {item.capacity != null ? (
                 <Text style={styles.cardCapacity}>Capacity: {item.capacity}</Text>
+              ) : null}
+              {canManage ? (
+                <Text style={styles.cardConfirmed}>
+                  Total Confirmed: {confirmedCounts?.[item.id] ?? 0} user{(confirmedCounts?.[item.id] ?? 0) === 1 ? "" : "s"}
+                </Text>
               ) : null}
             </Pressable>
           </Link>
@@ -166,6 +173,11 @@ const styles = StyleSheet.create({
   cardDescription: {
     ...typography.body,
     color: colors.neutral[600],
+    marginTop: spacing.xs,
+  },
+  cardConfirmed: {
+    ...typography.bodyMedium,
+    color: colors.saffron[700],
     marginTop: spacing.xs,
   },
   cardCapacity: {

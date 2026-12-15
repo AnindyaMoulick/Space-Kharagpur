@@ -30,6 +30,7 @@ const TABLE_QUERY_PREFIXES: Record<string, QueryKey[]> = {
   seva_types: [["events"], ["public-form"]],
   event_seva: [["events"], ["public-form"]],
   registrations: [["events"], ["forms"]],
+  feedback_responses: [["events"], ["forms"]],
   check_ins: [["events"]],
   yatras: [["yatras"]],
   vaishnava_events: [["vaishnava-calendar"]],

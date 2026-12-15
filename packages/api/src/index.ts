@@ -24,3 +24,5 @@ export * from "./queries/events";
 export * from "./queries/permissions";
 export * from "./queries/liveUpdates";
 export * from "./queries/darshanSchedule";
+export * from "./queries/sevaReport";
+export * from "./queries/formResponses";

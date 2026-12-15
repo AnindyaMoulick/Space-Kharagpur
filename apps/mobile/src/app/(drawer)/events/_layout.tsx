@@ -62,6 +62,7 @@ export default function EventsLayout() {
       <Stack.Screen name="edit" options={{ title: "New Event" }} />
       <Stack.Screen name="form-edit" options={{ title: "New Form" }} />
       <Stack.Screen name="share" options={{ title: "Share Form" }} />
+      <Stack.Screen name="responses" options={{ title: "Responses" }} />
       <Stack.Screen name="lists" options={{ title: "Dropdown Lists" }} />
     </Stack>
   );

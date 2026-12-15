@@ -4,6 +4,7 @@ import { DrawerToggleButton } from "expo-router/drawer";
 import { useCan } from "@space-kharagpur/api";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { useStackTheme } from "../../../theme/ThemeProvider";
+import { SevaReportButton } from "../../../components/SevaReportButton";
 
 function CreateServiceButton() {
   return (
@@ -74,6 +75,7 @@ export default function SevaLayout() {
           headerLeft: () => <DrawerToggleButton tintColor={colors.text} />,
           headerRight: () => (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <SevaReportButton kind="seva" />
               {canManage && <CreateServiceButton />}
               <HomeButton />
             </View>
@@ -82,6 +84,7 @@ export default function SevaLayout() {
       />
       <Stack.Screen name="[serviceId]" options={{ title: "" }} />
       <Stack.Screen name="create" options={{ title: "New Seva" }} />
+      <Stack.Screen name="report" options={{ title: "Seva Report" }} />
     </Stack>
   );
 }

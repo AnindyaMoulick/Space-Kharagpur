@@ -1,8 +1,9 @@
 import { Link, Stack } from "expo-router";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { DrawerToggleButton } from "expo-router/drawer";
 import { colors, fontFamily, spacing } from "@space-kharagpur/ui";
 import { useStackTheme } from "../../../theme/ThemeProvider";
+import { SevaReportButton } from "../../../components/SevaReportButton";
 
 // Same top-right home shortcut the other sections carry.
 function HomeButton() {
@@ -58,6 +59,12 @@ export default function DailySevaLayout() {
         options={{
           title: "DAILY SEVA SCHEDULE",
           headerLeft: () => <DrawerToggleButton tintColor={colors.textPrimary} />,
+          headerRight: () => (
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <SevaReportButton kind="daily" />
+              <HomeButton />
+            </View>
+          ),
         }}
       />
     </Stack>

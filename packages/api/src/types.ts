@@ -60,6 +60,8 @@ export type ServiceVolunteer = {
   service_id: string;
   devotee_id: string;
   status: VolunteerStatus;
+  /** When the row became confirmed (null while pending or rejected). */
+  confirmed_at?: string | null;
   /** Set by the devotee to stop further deadline reminders for this assignment. */
   completed_at: string | null;
   reminder_24h_sent: boolean;
@@ -591,6 +593,8 @@ export type Registration = {
   answers: FormAnswer[];
   status: RegistrationStatus;
   duplicate_of: string | null;
+  /** The signed-in devotee who submitted, if any. */
+  devotee_id?: string | null;
   submitted_at: string;
 };
 

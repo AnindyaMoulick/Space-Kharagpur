@@ -4,7 +4,7 @@ import {
   useEvent,
   useEventForms,
   useEventSummary,
-  useFormRegistrationCounts,
+  useFormResponseCounts,
   useCan,
   type EventForm,
 } from "@space-kharagpur/api";
@@ -22,7 +22,8 @@ export default function EventDetailScreen() {
   const canCheckIn = canAny(["manage_attendance", "manage_prasadam"]);
   const event = useEvent(eventId);
   const forms = useEventForms(canManage ? eventId : undefined);
-  const counts = useFormRegistrationCounts(canManage ? eventId : undefined);
+  // Valid registrations, or feedback responses, per form.
+  const counts = useFormResponseCounts(canManage ? forms.data : undefined);
   const summary = useEventSummary(eventId);
 
   if (!canAny(["manage_events", "view_event_reports"])) {
@@ -127,10 +128,17 @@ function FormRow({ form, count }: { form: EventForm; count: number }) {
         <StatusPill label={open ? "Open" : closedByDeadline ? "Deadline passed" : "Closed"} tone={open ? "good" : "muted"} />
       </View>
       <Text style={styles.meta}>
-        {count} registration{count === 1 ? "" : "s"}
+        {count} Response{count === 1 ? "" : "s"}
         {form.deadline ? ` · closes ${formatDateTime(form.deadline)}` : ""}
       </Text>
       <View style={styles.actions}>
+        <Pressable
+          style={styles.action}
+          onPress={() => router.push({ pathname: "/events/responses", params: { formId: form.id } })}
+          accessibilityRole="button"
+        >
+          <Text style={styles.actionText}>View responses</Text>
+        </Pressable>
         <Pressable
           style={styles.action}
           onPress={() => router.push(`/events/share?formId=${form.id}`)}
@@ -171,7 +179,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   formTitle: { ...typography.cardTitle, color: colors.text, flex: 1 },
-  actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
   action: {
     flex: 1,
     alignItems: "center",
