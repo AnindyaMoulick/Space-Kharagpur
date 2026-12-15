@@ -24,6 +24,12 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// expo-notifications throws on web when asked for the last tapped
+// notification, which left the public web form a blank page. Web gets no
+// pushes, so there is never a tapped one to open.
+const useLastNotificationResponse =
+  Platform.OS === "web" ? () => null : Notifications.useLastNotificationResponse;
+
 async function createChannels() {
   if (Platform.OS !== "android") return;
   // Notices, announcements, events, programs and chat (heads-up + sound).
@@ -133,7 +139,7 @@ function openFromNotification(data: PushData) {
 export function usePushNotifications(session: Session | null, ready: boolean) {
   const registerToken = useRegisterPushToken();
   const queryClient = useQueryClient();
-  const lastResponse = Notifications.useLastNotificationResponse();
+  const lastResponse = useLastNotificationResponse();
   const handledResponseId = useRef<string | null>(null);
   const userId = session?.user.id;
 
