@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
+import { DateTimeField } from "../../../components/homeContent/formParts";
+import { fromLocalInput, toLocalInput } from "../../../utils/dateTime";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import {
   useCreateNotification,
@@ -50,7 +52,7 @@ export default function ComposeNotificationScreen() {
     }
     if (existing.send_at) {
       setTiming("scheduled");
-      setSendAt(existing.send_at.slice(0, 16));
+      setSendAt(toLocalInput(existing.send_at));
     }
   }, [existing]);
 
@@ -85,7 +87,7 @@ export default function ComposeNotificationScreen() {
       type,
       message: message.trim(),
       link,
-      sendAt: timing === "scheduled" ? new Date(sendAt).toISOString() : null,
+      sendAt: timing === "scheduled" ? (fromLocalInput(sendAt) ?? null) : null,
     };
 
     if (isEditing && notificationId) {
@@ -173,14 +175,7 @@ export default function ComposeNotificationScreen() {
 
       {timing === "scheduled" && (
         <>
-          <TextInput
-            style={styles.input}
-            placeholder="YYYY-MM-DDTHH:mm"
-            placeholderTextColor={colors.neutral[400]}
-            value={sendAt}
-            onChangeText={setSendAt}
-            autoCapitalize="none"
-          />
+          <DateTimeField value={sendAt} onChange={setSendAt} datePlaceholder="Choose when to send" />
           <Text style={styles.hint}>
             Scheduling only sets send_at for now — actual scheduled delivery isn't wired up yet.
           </Text>

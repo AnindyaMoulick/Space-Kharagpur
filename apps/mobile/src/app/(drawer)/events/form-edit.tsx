@@ -18,6 +18,7 @@ import {
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
+import { DateTimeField } from "../../../components/homeContent/formParts";
 import { Button, Card, Centered, Hint, Input, Label, Segmented, SwitchRow, formStyles } from "../../../components/forms/ui";
 import { FIXED_REGISTRATION_FIELDS, QUESTION_TYPES, questionTypeHasOptions } from "../../../constants/forms";
 import { fromLocalInput, toLocalInput } from "../../../utils/dateTime";
@@ -180,7 +181,7 @@ function FormEditor({
   const handleSave = () => {
     const parsedDeadline = fromLocalInput(deadline);
     if (parsedDeadline === undefined) {
-      Alert.alert("Check the deadline", "Enter it as YYYY-MM-DD HH:mm, or leave it blank.");
+      Alert.alert("Check the deadline", "Pick the deadline's date and time again, or clear it.");
       return;
     }
     const cleaned: FormQuestion[] = [];
@@ -255,14 +256,16 @@ function FormEditor({
       <Label>Accepting responses</Label>
       <Segmented value={status} options={STATUS_OPTIONS} onChange={setStatus} />
       <Label>Deadline</Label>
-      <Input value={deadline} onChangeText={setDeadline} placeholder="YYYY-MM-DD HH:mm (blank = none)" autoCapitalize="none" />
+      <DateTimeField value={deadline} onChange={setDeadline} clearable datePlaceholder="No deadline" defaultTime="23:59" />
       <Hint>After the deadline the form stops accepting responses on its own.</Hint>
 
       <Card>
         <Text style={styles.cardTitle}>Standard fields</Text>
         <Text style={styles.choiceMeta}>
-          Name and Email are always asked and required. Switch off any others this form doesn’t need. Same email or
-          roll number twice = duplicate.
+          Name and Email are always asked and required. Switch off any others this form doesn’t need.{" "}
+          {hiddenFields.includes("roll_no")
+            ? "Same email twice = duplicate."
+            : "Same email or roll number twice = duplicate."}
         </Text>
         {OPTIONAL_FIELDS.map((field) => (
           <SwitchRow

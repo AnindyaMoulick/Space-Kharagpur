@@ -173,7 +173,7 @@ export default function EditProgramScreen() {
       {err(errors.day)}
 
       <FormLabel required>Start time</FormLabel>
-      <TimeField value={startTime} onChange={setStartTime} />
+      <TimeField value={startTime} onChange={setStartTime} placeholder="Add a time" />
       {err(errors.start)}
 
       <FormLabel>End time</FormLabel>

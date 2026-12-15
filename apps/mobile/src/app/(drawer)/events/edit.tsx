@@ -11,6 +11,7 @@ import {
   useCan,
 } from "@space-kharagpur/api";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
+import { DateTimeField } from "../../../components/homeContent/formParts";
 import { Button, Centered, Hint, Input, Label, Segmented, SwitchRow, formStyles } from "../../../components/forms/ui";
 import { EVENT_STATUS_OPTIONS, LOCATION_OPTIONS } from "../../../constants/forms";
 import { fromLocalInput, nextHourPlus, toLocalInput } from "../../../utils/dateTime";
@@ -48,7 +49,7 @@ function EventEditor({ eventId, existing }: { eventId?: string; existing?: AppEv
     const start = fromLocalInput(startsAt);
     const end = fromLocalInput(endsAt);
     if (!start || !end) {
-      Alert.alert("Check the dates", "Enter start and end as YYYY-MM-DD HH:mm, for example 2026-04-06 17:30.");
+      Alert.alert("Check the dates", "Pick both the start and the end date and time.");
       return;
     }
     if (new Date(end) <= new Date(start)) {
@@ -125,9 +126,9 @@ function EventEditor({ eventId, existing }: { eventId?: string; existing?: AppEv
       <Hint>Public forms only accept responses while the event is Published.</Hint>
 
       <Label>Starts</Label>
-      <Input value={startsAt} onChangeText={setStartsAt} placeholder="YYYY-MM-DD HH:mm" autoCapitalize="none" />
+      <DateTimeField value={startsAt} onChange={setStartsAt} />
       <Label>Ends</Label>
-      <Input value={endsAt} onChangeText={setEndsAt} placeholder="YYYY-MM-DD HH:mm" autoCapitalize="none" />
+      <DateTimeField value={endsAt} onChange={setEndsAt} />
 
       <Label>Location type</Label>
       <Segmented value={locationType} options={LOCATION_OPTIONS} onChange={setLocationType} />

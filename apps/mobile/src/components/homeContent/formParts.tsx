@@ -181,7 +181,34 @@ export function formatTimeLabel(value: string): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
 }
 
-/** A tappable field that opens a month-grid calendar. */
+/** Today as YYYY-MM-DD in the phone's own time zone. */
+function todayIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * The weeks of a month, Sunday first: each row exactly 7 cells (null =
+ * outside the month). The first day's weekday comes from the real date.
+ */
+export function monthWeeks(year: number, month: number): (number | null)[][] {
+  const first = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const cells: (number | null)[] = [
+    ...Array<null>(first).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (number | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/**
+ * A tappable field that opens a month calendar: Sun–Sat in seven equal
+ * columns, today ringed, the picked day filled, Cancel / OK to confirm.
+ * Shows the date as "Tue, 15 Dec 2026"; stores YYYY-MM-DD.
+ */
 export function DateField({
   value,
   onChange,
@@ -196,22 +223,33 @@ export function DateField({
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const [open, setOpen] = useState(false);
-  const initial = value ? value.split("-").map(Number) : null;
-  const now = new Date();
-  const [view, setView] = useState({ year: initial?.[0] ?? now.getFullYear(), month: (initial?.[1] ?? now.getMonth() + 1) - 1 });
+  const [pending, setPending] = useState<string | null>(value);
+  const today = todayIso();
+  const startOf = (iso: string | null) => {
+    const [y, m] = (iso ?? today).split("-").map(Number) as [number, number];
+    return { year: y, month: m - 1 };
+  };
+  const [view, setView] = useState(() => startOf(value));
 
-  const first = new Date(Date.UTC(view.year, view.month, 1)).getUTCDay();
-  const daysInMonth = new Date(Date.UTC(view.year, view.month + 1, 0)).getUTCDate();
-  const cells: (number | null)[] = [...Array<null>(first).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  const openPicker = () => {
+    setPending(value);
+    setView(startOf(value));
+    setOpen(true);
+  };
+  const confirm = () => {
+    if (pending) onChange(pending);
+    setOpen(false);
+  };
   const shift = (delta: number) => {
     const m = view.month + delta;
     setView({ year: view.year + Math.floor(m / 12), month: ((m % 12) + 12) % 12 });
   };
+  const weeks = monthWeeks(view.year, view.month);
 
   return (
     <>
       <View style={styles.fieldRow}>
-        <Pressable onPress={() => setOpen(true)} style={[styles.input, styles.fieldButton]} accessibilityRole="button">
+        <Pressable onPress={openPicker} style={[styles.input, styles.fieldButton]} accessibilityRole="button">
           <Text style={value ? styles.fieldValue : styles.fieldPlaceholder}>{value ? formatDateLabel(value) : placeholder}</Text>
         </Pressable>
         {clearable && value ? (
@@ -223,6 +261,7 @@ export function DateField({
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => undefined}>
+            <Text style={styles.pickedLabel}>{pending ? formatDateLabel(pending) : "Pick a date"}</Text>
             <View style={styles.monthRow}>
               <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityLabel="Previous month">
                 <Text style={styles.monthArrow}>‹</Text>
@@ -234,31 +273,64 @@ export function DateField({
                 <Text style={styles.monthArrow}>›</Text>
               </Pressable>
             </View>
-            <View style={styles.grid}>
-              {WEEKDAYS.map((d, i) => (
-                <Text key={`w${i}`} style={styles.weekday}>
-                  {d}
-                </Text>
+            <View>
+              <View style={styles.week}>
+                {WEEKDAYS.map((d, i) => (
+                  <Text key={`w${i}`} style={styles.weekday}>
+                    {d}
+                  </Text>
+                ))}
+              </View>
+              {weeks.map((week, w) => (
+                <View key={`r${w}`} style={styles.week}>
+                  {week.map((day, i) => {
+                    if (day == null) return <View key={`e${w}-${i}`} style={styles.cell} />;
+                    const iso = `${view.year}-${pad(view.month + 1)}-${pad(day)}`;
+                    const selected = iso === pending;
+                    const isToday = iso === today;
+                    return (
+                      <Pressable
+                        key={iso}
+                        style={styles.cell}
+                        onPress={() => setPending(iso)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`${formatDateLabel(iso)}${isToday ? ", today" : ""}`}
+                      >
+                        <View
+                          style={[
+                            styles.dayDot,
+                            isToday && !selected && { borderWidth: 1.5, borderColor: theme.accent },
+                            selected && { backgroundColor: theme.accent },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.cellText,
+                              isToday && !selected && { color: theme.accent },
+                              selected && { color: theme.buttonText },
+                            ]}
+                          >
+                            {day}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               ))}
-              {cells.map((day, i) => {
-                if (day == null) return <View key={`e${i}`} style={styles.cell} />;
-                const iso = `${view.year}-${pad(view.month + 1)}-${pad(day)}`;
-                const selected = iso === value;
-                return (
-                  <Pressable
-                    key={iso}
-                    style={[styles.cell, selected && { backgroundColor: theme.accent }]}
-                    onPress={() => {
-                      onChange(iso);
-                      setOpen(false);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={formatDateLabel(iso)}
-                  >
-                    <Text style={[styles.cellText, selected && { color: theme.buttonText }]}>{day}</Text>
-                  </Pressable>
-                );
-              })}
+            </View>
+            <View style={styles.dialogActions}>
+              <Pressable onPress={() => setView(startOf(today))} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.dialogLink}>Today</Text>
+              </Pressable>
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={() => setOpen(false)} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.dialogLink}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={confirm} disabled={!pending} hitSlop={8} accessibilityRole="button">
+                <Text style={[styles.dialogLink, styles.dialogOk, !pending && { opacity: 0.4 }]}>OK</Text>
+              </Pressable>
             </View>
           </Pressable>
         </Pressable>
@@ -271,10 +343,20 @@ const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
 /** Optional time: hour / minute (5-minute steps) / AM-PM, stored as "HH:MM". */
-export function TimeField({ value, onChange }: { value: string | null; onChange: (value: string | null) => void }) {
+export function TimeField({
+  value,
+  onChange,
+  placeholder = "Add a time (optional)",
+}: {
+  value: string | null;
+  onChange: (value: string | null) => void;
+  placeholder?: string;
+}) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const [open, setOpen] = useState(false);
+  // What the field held when the picker opened, so Cancel can put it back.
+  const [before, setBefore] = useState<string | null>(value);
   const [h24, m] = (value ?? "18:00").split(":").map(Number) as [number, number];
   const hour = h24 % 12 === 0 ? 12 : h24 % 12;
   const pm = h24 >= 12;
@@ -307,13 +389,14 @@ export function TimeField({ value, onChange }: { value: string | null; onChange:
       <View style={styles.fieldRow}>
         <Pressable
           onPress={() => {
+            setBefore(value);
             if (!value) onChange("18:00");
             setOpen(true);
           }}
           style={[styles.input, styles.fieldButton]}
           accessibilityRole="button"
         >
-          <Text style={value ? styles.fieldValue : styles.fieldPlaceholder}>{value ? formatTimeLabel(value) : "Add a time (optional)"}</Text>
+          <Text style={value ? styles.fieldValue : styles.fieldPlaceholder}>{value ? formatTimeLabel(value) : placeholder}</Text>
         </Pressable>
         {value ? (
           <Pressable onPress={() => onChange(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove time">
@@ -330,7 +413,22 @@ export function TimeField({ value, onChange }: { value: string | null; onChange:
               {column(MINUTES, minute, String, (v) => set({ minute: v }))}
               {column([false, true] as const, pm, (v) => (v ? "PM" : "AM"), (v) => set({ pm: v }))}
             </View>
-            <FormButton title="Done" onPress={() => setOpen(false)} />
+            <View style={styles.dialogActions}>
+              <View style={{ flex: 1 }} />
+              <Pressable
+                onPress={() => {
+                  onChange(before);
+                  setOpen(false);
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text style={styles.dialogLink}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => setOpen(false)} hitSlop={8} accessibilityRole="button">
+                <Text style={[styles.dialogLink, styles.dialogOk]}>OK</Text>
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -496,23 +594,49 @@ const makeStyles = (t: AppTheme) =>
       color: t.text,
       textAlign: "center",
     },
-    grid: {
+    // One row per week, seven flex: 1 cells: always exactly seven equal
+    // columns. (Percentage widths in a wrapping row rounded up on Android,
+    // pushed Saturday onto the next line and shifted every date by a day.)
+    week: {
       flexDirection: "row",
-      flexWrap: "wrap",
     },
     weekday: {
       ...typography.label,
-      width: `${100 / 7}%`,
+      flex: 1,
       textAlign: "center",
       color: t.textSecondary,
       paddingVertical: spacing.xs,
     },
     cell: {
-      width: `${100 / 7}%`,
-      aspectRatio: 1,
+      flex: 1,
+      height: 42,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: radii.full,
+    },
+    dayDot: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pickedLabel: {
+      ...typography.caption,
+      color: t.textSecondary,
+      textAlign: "center",
+    },
+    dialogActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.lg,
+    },
+    dialogLink: {
+      ...typography.bodyMedium,
+      color: t.accent,
+      paddingVertical: spacing.xs,
+    },
+    dialogOk: {
+      fontWeight: "700",
     },
     cellText: {
       ...typography.bodyMedium,
@@ -533,3 +657,40 @@ const makeStyles = (t: AppTheme) =>
       borderRadius: radii.md,
     },
   });
+
+/**
+ * A date and a time together, for deadlines and event start/end. Value and
+ * onChange use "YYYY-MM-DD HH:mm" in local time ("" = none), the format
+ * utils/dateTime's toLocalInput/fromLocalInput read and write. Picking a
+ * date with no time yet uses `defaultTime`.
+ */
+export function DateTimeField({
+  value,
+  onChange,
+  clearable,
+  datePlaceholder,
+  defaultTime = "18:00",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  clearable?: boolean;
+  datePlaceholder?: string;
+  defaultTime?: string;
+}) {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(value.trim());
+  const date = match?.[1] ?? null;
+  const time = match?.[2] ?? null;
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <DateField
+        value={date}
+        placeholder={datePlaceholder}
+        clearable={clearable}
+        onChange={(d) => onChange(d ? `${d} ${time ?? defaultTime}` : "")}
+      />
+      {date ? (
+        <TimeField value={time} placeholder="Add a time" onChange={(t) => onChange(`${date} ${t ?? defaultTime}`)} />
+      ) : null}
+    </View>
+  );
+}

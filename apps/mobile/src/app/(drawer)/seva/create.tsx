@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
+import { DateTimeField } from "../../../components/homeContent/formParts";
+import { fromLocalInput, toLocalInput } from "../../../utils/dateTime";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useCreateService, useService, useUpdateService, type ServiceType, useCan } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
@@ -25,7 +27,7 @@ export default function CreateOrEditServiceScreen() {
       setDescription(existing.description ?? "");
       setType(existing.type);
       setCapacity(existing.capacity != null ? String(existing.capacity) : "");
-      setDeadline(existing.deadline ? existing.deadline.slice(0, 16) : "");
+      setDeadline(toLocalInput(existing.deadline));
     }
   }, [existing]);
 
@@ -52,7 +54,7 @@ export default function CreateOrEditServiceScreen() {
       description: description.trim() || null,
       type,
       capacity: parsedCapacity,
-      deadline: deadline.trim() ? new Date(deadline).toISOString() : null,
+      deadline: fromLocalInput(deadline) ?? null,
     };
 
     const onError = (error: unknown) => {
@@ -120,14 +122,7 @@ export default function CreateOrEditServiceScreen() {
       </Text>
 
       <Text style={styles.label}>Deadline (optional)</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="YYYY-MM-DDTHH:mm — leave blank for none"
-        placeholderTextColor={colors.neutral[400]}
-        value={deadline}
-        onChangeText={setDeadline}
-        autoCapitalize="none"
-      />
+      <DateTimeField value={deadline} onChange={setDeadline} clearable datePlaceholder="No deadline" defaultTime="23:59" />
       <Text style={styles.hint}>
         Sets automated reminders at 24h, 12h, 5h, and 1h before this time for every confirmed volunteer
         who hasn't marked their assignment complete.
