@@ -15,7 +15,7 @@ import {
   type PublicForm,
   type SubmitFormResult,
 } from "@space-kharagpur/api";
-import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { colors, fontFamily, radii, spacing, typography } from "@space-kharagpur/ui";
 import { KeyboardAwareScrollView } from "../../components/keyboard";
 import { Input } from "../../components/forms/ui";
 import { QrCode } from "../../components/forms/QrCode";
@@ -215,7 +215,11 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
               />
             ) : null}
             {asksFamily ? (
-              <Field label="Number of family members coming with you" hint={`0 to ${MAX_FAMILY}. Leave empty for none.`} error={errors.family}>
+              <Field
+                label="Family members coming WITH you (don’t count yourself)"
+                hint="Count only the others coming with you. Example: you + spouse + 2 children → enter 3. Coming alone → leave 0."
+                error={errors.family}
+              >
                 <Input
                   value={familyCount}
                   onChangeText={(t) => setFamilyCount(t.replace(/[^0-9]/g, "").slice(0, 2))}
@@ -223,7 +227,9 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
                   inputMode="numeric"
                   maxLength={2}
                   placeholder="0"
+                  accessibilityLabel="Family members coming with you, not counting yourself"
                 />
+                <FamilyTotal value={familyCount} />
               </Field>
             ) : null}
             {asks("hall") ? (
@@ -367,6 +373,23 @@ function Field({
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       {children}
       {error ? <Text style={styles.error}>{error}</Text> : null}
+    </View>
+  );
+}
+
+/** Spells out the total so nobody adds themselves twice. */
+function FamilyTotal({ value }: { value: string }) {
+  const others = /^\d+$/.test(value.trim()) ? Number(value.trim()) : 0;
+  if (others > MAX_FAMILY) return null;
+  const total = 1 + others;
+  return (
+    <View style={styles.familyTotal}>
+      <Text style={styles.familyTotalText}>
+        {others === 0 ? "Just you: " : `You + ${others} family = `}
+        <Text style={styles.familyTotalStrong}>
+          {total} {total === 1 ? "person" : "people"} in total
+        </Text>
+      </Text>
     </View>
   );
 }
@@ -578,6 +601,15 @@ const styles = StyleSheet.create({
   star5: { padding: 2 },
   starText: { fontSize: 34, color: colors.neutral[300] },
   starOn: { color: "#F5B301" },
+  familyTotal: {
+    marginTop: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.saffron[50],
+  },
+  familyTotalText: { ...typography.body, color: colors.neutral[700] },
+  familyTotalStrong: { fontFamily: fontFamily.bold, color: colors.text },
   honeypot: { position: "absolute", left: -10000, width: 1, height: 1, opacity: 0 },
   submitError: { ...typography.body, color: colors.semantic.danger, textAlign: "center" },
   submit: {

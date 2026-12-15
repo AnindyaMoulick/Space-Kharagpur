@@ -662,6 +662,8 @@ export type CheckInResult = {
   /** Student, Staff, Others… as entered on the form. */
   position?: string | null;
   prasad?: PrasadChoice | null;
+  /** Family members coming along (0 for students). */
+  family_count?: number;
   scanned_at?: string;
 };
 

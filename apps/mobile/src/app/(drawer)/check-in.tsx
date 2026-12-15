@@ -11,6 +11,7 @@ import {
 } from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { Button, Card, Centered, Hint, Input, Label, Segmented, formStyles } from "../../components/forms/ui";
+import { KeyboardAwareScrollView } from "../../components/keyboard";
 import { CameraScanner } from "../../components/checkin/CameraScanner";
 import { expoCamera } from "../../components/checkin/camera";
 
@@ -87,7 +88,14 @@ export default function CheckInScreen() {
   const pickable = (events.data ?? []).filter((e) => e.status === "published" || e.id === eventId);
 
   return (
-    <ScrollView style={formStyles.screen} contentContainerStyle={formStyles.content} keyboardShouldPersistTaps="handled">
+    // Keyboard-aware so the pass-code box (and the button under it) stays
+    // above the keyboard while typing.
+    <KeyboardAwareScrollView
+      style={formStyles.screen}
+      contentContainerStyle={formStyles.content}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={96}
+    >
       {modes.length > 1 ? (
         <Segmented value={mode} options={modes} onChange={setMode} />
       ) : (
@@ -154,7 +162,7 @@ export default function CheckInScreen() {
           ))}
         </>
       ) : null}
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
@@ -196,7 +204,7 @@ type Described = {
   title: string;
   detail?: string;
   /** For a real pass: exactly the three things the person at the gate needs. */
-  person?: { name: string; position: string; prasad: string };
+  person?: { name: string; position: string; prasad: string; people: string | null };
 };
 
 function personOf(r: CheckInResult): Described["person"] {
@@ -204,7 +212,17 @@ function personOf(r: CheckInResult): Described["person"] {
     name: r.name?.trim() || "—",
     position: r.position?.trim() || "Not given",
     prasad: r.prasad ? (PRASAD_LABEL[r.prasad] ?? r.prasad) : "Not chosen",
+    people: peopleOf(r),
   };
+}
+
+/** Non-students: how many people this pass admits ("4 (1 + 3 family)"). */
+function peopleOf(r: CheckInResult): string | null {
+  if (r.position?.trim().toLowerCase() === "student") return null;
+  const family = r.family_count ?? 0;
+  if (!r.position?.trim() && family === 0) return null;
+  const total = 1 + family;
+  return family > 0 ? `${total} (1 + ${family} family)` : "1 (coming alone)";
 }
 
 function describe(entry: Logged): Described {
@@ -264,8 +282,13 @@ function ResultCard({ entry }: { entry: Logged }) {
         <>
           <Text style={[styles.resultTitle, { color: palette.fg }]}>{person.name}</Text>
           <Text style={[styles.resultDetail, { color: palette.fg }]}>
-            Position: <Text style={styles.resultValue}>{person.position}</Text>
+            Category: <Text style={styles.resultValue}>{person.position}</Text>
           </Text>
+          {person.people ? (
+            <Text style={[styles.resultPeople, { color: palette.fg }]}>
+              People: <Text style={styles.resultValue}>{person.people}</Text>
+            </Text>
+          ) : null}
           <Text style={[styles.resultDetail, { color: palette.fg }]}>
             Prasad: <Text style={styles.resultValue}>{person.prasad}</Text>
           </Text>
@@ -308,6 +331,7 @@ const styles = StyleSheet.create({
   resultDetail: { ...typography.body },
   resultStatus: { ...typography.bodyMedium },
   resultValue: { fontWeight: "700" },
+  resultPeople: { ...typography.bodyMedium, fontSize: 18, lineHeight: 26 },
   inputRow: { flexDirection: "row", gap: spacing.sm },
   logLine: { ...typography.caption, color: colors.neutral[600], paddingVertical: 2 },
 });
