@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -6,11 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   formatDevoteeDisplayName,
   useCan,
-  useFavoriteIds,
   useProfile,
-  useTodayDarshans,
-  useToggleFavorite,
-  type Darshan,
 } from "@space-kharagpur/api";
 import { radii, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
@@ -22,13 +17,14 @@ import {
   TEMPLE_360,
   type Inspiration,
 } from "../../constants/home";
-import { sortBySlot } from "../../constants/darshan";
 import { AnnouncementsSection } from "../../components/home/AnnouncementCarousel";
 import { HomeEventsSection } from "../../components/home/HomeEventsSection";
 import { ProgramsSection } from "../../components/home/ProgramsSection";
 import { BannerCard } from "../../components/home/BannerCard";
 import { ContentCard } from "../../components/home/ContentCard";
-import { DarshanHero } from "../../components/home/DarshanHero";
+import { DriveDarshanCard } from "../../components/home/DriveDarshanCard";
+import { useDriveDarshan } from "../../hooks/useDriveDarshan";
+import { formatDarshanDate } from "../../utils/driveDarshan";
 import { PaisleyOrnament } from "../../components/home/PaisleyOrnament";
 import { QuickActionCircle } from "../../components/home/QuickActionCircle";
 import { SectionHeader } from "../../components/home/SectionHeader";
@@ -49,9 +45,7 @@ export default function HomeScreen() {
   const refreshControl = usePullToRefresh();
   const { devotee } = useProfile();
   const { canAny } = useCan();
-  const { data: todayDarshans } = useTodayDarshans();
-  const { data: favoriteIds } = useFavoriteIds(devotee?.id);
-  const toggleFavorite = useToggleFavorite(devotee?.id);
+  const darshan = useDriveDarshan();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const homeColors = useHomeColors();
@@ -60,20 +54,6 @@ export default function HomeScreen() {
   const actions = QUICK_ACTIONS.filter((action) => !action.requires || canAny(action.requires));
   const contentWidth = width - SHELF_EDGE * 2;
   const shelfCardWidth = useShelfCardWidth();
-
-  /**
-   * The day's hero: latest published darshan in slot order.
-   * `useTodayDarshans` is keyed on today's date, so this turns over on its
-   * own as the day's photographs are published.
-   */
-  const heroDarshan = useMemo<Darshan | null>(() => {
-    const sorted = sortBySlot(todayDarshans ?? []);
-    if (sorted.length === 0) return null;
-    return sorted.reduce((latest, d) => (d.created_at > latest.created_at ? d : latest), sorted[0] as Darshan);
-  }, [todayDarshans]);
-
-  // useFavoriteIds hands back a Set (its `select` builds one), not an array.
-  const isHeroFavorite = Boolean(heroDarshan && favoriteIds?.has(heroDarshan.id));
 
   return (
     <ScrollView
@@ -151,24 +131,18 @@ export default function HomeScreen() {
       {/* "Program Information": this week's programs, "+" for admins. */}
       <ProgramsSection />
 
-      {/* 5 — Deity Darshan hero. The whole section drops out when nothing is
-          published for today rather than showing an empty placeholder — the
-          Darshan banner above already links into the section. */}
-      {heroDarshan ? (
-        <View style={styles.section}>
-          <SectionHeader title="Deity Darshan" href="/darshan" />
-          <View style={styles.sectionInset}>
-            <DarshanHero
-              darshan={heroDarshan}
-              width={contentWidth}
-              isFavorite={isHeroFavorite}
-              onToggleFavorite={() =>
-                toggleFavorite.mutate({ darshan: heroDarshan, isFavorited: isHeroFavorite })
-              }
-            />
-          </View>
+      {/* 5 — Darshan: the latest day's first photo from Google Drive
+          (see hooks/useDriveDarshan.ts). Shows a placeholder until the first
+          photos exist, so the section is never blank. */}
+      <View style={styles.section}>
+        <SectionHeader
+          title={darshan.day ? `Darshan – ${formatDarshanDate(darshan.day.date)}` : "Darshan"}
+          href="/darshan"
+        />
+        <View style={styles.sectionInset}>
+          <DriveDarshanCard day={darshan.day} isLoading={darshan.isLoading} width={contentWidth} />
         </View>
-      ) : null}
+      </View>
 
       {/* 6 — Events (admin-managed; separate from the Vaishnava calendar tile). */}
       <HomeEventsSection />
