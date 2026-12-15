@@ -568,6 +568,8 @@ export type EventForm = {
   ask_prasad: boolean;
   /** Standard fields this form leaves out (Name and Email are always asked). */
   hidden_fields: OptionalRegistrationField[];
+  /** This form's Category options (saved in registrations.position). */
+  positions: string[];
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -588,6 +590,8 @@ export type Registration = {
   year: string | null;
   position: string | null;
   category: string | null;
+  /** Family members coming along (0–10); always 0 for students. */
+  family_count: number;
   prasad: PrasadChoice | null;
   seva_type_ids: string[];
   answers: FormAnswer[];
@@ -664,6 +668,8 @@ export type CheckInResult = {
 export type EventSummary = {
   registrations: number;
   duplicates: number;
+  /** Sum of (1 + family members) over valid registrations. */
+  total_people?: number;
   by_position: Record<string, number>;
   by_category: Record<string, number>;
   by_prasad: Record<string, number>;

@@ -177,7 +177,7 @@ export function useFormRegistrationCounts(eventId: string | undefined) {
 
 export type FormInput = Pick<
   EventForm,
-  "event_id" | "kind" | "title" | "description" | "questions" | "status" | "deadline" | "ask_seva" | "ask_prasad" | "hidden_fields"
+  "event_id" | "kind" | "title" | "description" | "questions" | "status" | "deadline" | "ask_seva" | "ask_prasad" | "hidden_fields" | "positions"
 > & { source_form_id?: string | null };
 
 export function useSaveForm() {
@@ -288,6 +288,21 @@ export function useSaveFormList() {
  * Replaces the options of one choice/dropdown question on a form, found by
  * the form's public slug. Admin-only (forms RLS: manage_events).
  */
+/** Saves one form's Category options (the public form's admin "+"). */
+export function useSaveFormPositions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ slug, positions }: { slug: string; positions: string[] }) => {
+      const { error } = await supabase.from("forms").update({ positions }).eq("slug", slug.toLowerCase());
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["public-form"] });
+      queryClient.invalidateQueries({ queryKey: eventsKeys.allForms });
+    },
+  });
+}
+
 export function useSaveQuestionOptions() {
   const queryClient = useQueryClient();
   return useMutation({

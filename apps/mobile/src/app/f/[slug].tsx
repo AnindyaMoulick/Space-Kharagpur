@@ -6,6 +6,7 @@ import {
   useCan,
   usePublicForm,
   useSaveFormList,
+  useSaveFormPositions,
   useSaveQuestionOptions,
   type FormListSettings,
   type FormQuestion,
@@ -24,6 +25,8 @@ import { formatDateTime } from "../../utils/dateTime";
 type AnswerValue = string | number | string[] | null;
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const MAX_FAMILY = 10;
+const isStudent = (category: string | null) => category?.trim().toLowerCase() === "student";
 
 /**
  * The public form page: what a form's link and QR open. Works without
@@ -61,6 +64,8 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
   const [year, setYear] = useState<string | null>(null);
   const [position, setPosition] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
+  // Family members coming along: asked only once a non-student Category is chosen.
+  const [familyCount, setFamilyCount] = useState("");
   const [prasad, setPrasad] = useState<PrasadChoice | null>(null);
   const [seva, setSeva] = useState<string[]>([]);
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
@@ -75,6 +80,7 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
   const canManage = useCan().can("manage_events");
   const saveList = useSaveFormList();
   const saveQuestionOptions = useSaveQuestionOptions();
+  const savePositions = useSaveFormPositions();
   const listEditor = (key: keyof FormListSettings, label: string, options: string[]) =>
     canManage ? (
       <AddOptionButton
@@ -88,6 +94,13 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
 
   if (result) return <Done form={form} result={result} />;
 
+  const asksFamily = isRegistration && asks("position") && position != null && !isStudent(position);
+  const chooseCategory = (value: string | null) => {
+    setPosition(value);
+    // Students don't bring family; a number typed earlier is cleared.
+    if (value == null || isStudent(value)) setFamilyCount("");
+  };
+
   const setAnswer = (id: string, value: AnswerValue) => setAnswers((a) => ({ ...a, [id]: value }));
 
   const validate = (): Record<string, string> => {
@@ -95,6 +108,11 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
     if (isRegistration) {
       if (!name.trim()) next.name = "Please enter your name.";
       if (!EMAIL_RE.test(email.trim())) next.email = "Please enter a valid email address.";
+      if (asks("position") && !position) next.position = "Please choose your category.";
+      const family = familyCount.trim();
+      if (asksFamily && family !== "" && (!/^\d+$/.test(family) || Number(family) > MAX_FAMILY)) {
+        next.family = `Enter a whole number from 0 to ${MAX_FAMILY}.`;
+      }
     }
     for (const q of form.questions) {
       const v = answers[q.id];
@@ -126,6 +144,7 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
         year: asks("year") ? year : null,
         position: asks("position") ? position : null,
         category: asks("category") ? category : null,
+        family_count: asksFamily && familyCount.trim() !== "" ? Number(familyCount.trim()) : 0,
         prasad,
         seva_type_ids: seva,
         answers: form.questions.map((q) => ({
@@ -176,12 +195,36 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
             ) : null}
             {asks("position") ? (
               <ChoiceField
-                label="Position"
+                label="Category"
+                required
+                error={errors.position}
                 options={form.positions}
                 value={position}
-                onChange={setPosition}
-                action={listEditor("positions", "Position", form.positions)}
+                onChange={chooseCategory}
+                action={
+                  canManage ? (
+                    <AddOptionButton
+                      label="Category"
+                      options={form.positions}
+                      onSave={async (positions) => {
+                        await savePositions.mutateAsync({ slug, positions });
+                      }}
+                    />
+                  ) : undefined
+                }
               />
+            ) : null}
+            {asksFamily ? (
+              <Field label="Number of family members coming with you" hint={`0 to ${MAX_FAMILY}. Leave empty for none.`} error={errors.family}>
+                <Input
+                  value={familyCount}
+                  onChangeText={(t) => setFamilyCount(t.replace(/[^0-9]/g, "").slice(0, 2))}
+                  keyboardType="number-pad"
+                  inputMode="numeric"
+                  maxLength={2}
+                  placeholder="0"
+                />
+              </Field>
             ) : null}
             {asks("hall") ? (
               <ChoiceField
@@ -203,11 +246,11 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
             ) : null}
             {asks("category") ? (
               <ChoiceField
-                label="Category"
+                label="Group"
                 options={form.categories}
                 value={category}
                 onChange={setCategory}
-                action={listEditor("categories", "Category", form.categories)}
+                action={listEditor("categories", "Group", form.categories)}
               />
             ) : null}
             {form.ask_prasad ? (
@@ -334,17 +377,21 @@ function ChoiceField({
   value,
   onChange,
   action,
+  required,
+  error,
 }: {
   label: string;
   options: string[];
   value: string | null;
   onChange: (value: string | null) => void;
   action?: React.ReactNode;
+  required?: boolean;
+  error?: string;
 }) {
   // An empty list is hidden, except from admins, who can add to it.
   if (options.length === 0 && !action) return null;
   return (
-    <Field label={label} action={action}>
+    <Field label={label} action={action} required={required} error={error}>
       <Chips options={options} selected={value ? [value] : []} onToggle={(o) => onChange(value === o ? null : o)} />
     </Field>
   );

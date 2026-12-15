@@ -59,6 +59,7 @@ export function useFormResponses(form: Pick<EventForm, "id" | "kind"> | undefine
             year: r.year,
             position: r.position,
             category: r.category,
+            family_count: r.family_count == null ? null : String(r.family_count),
             prasad: r.prasad,
           },
           answers: byId(r.answers),

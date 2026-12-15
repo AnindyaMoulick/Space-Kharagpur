@@ -13,6 +13,8 @@ const VIEW_OPTIONS = [
   { value: "table" as const, label: "Table" },
 ];
 const COLUMN_WIDTH = 170;
+/** The At a glance label for registrations with no category. */
+const NOT_GIVEN = "Not given";
 
 /**
  * Admin response viewer for one form: every submission, newest first, as
@@ -20,7 +22,8 @@ const COLUMN_WIDTH = 170;
  * that opens in Google Sheets or Excel.
  */
 export default function FormResponsesScreen() {
-  const { formId } = useLocalSearchParams<{ formId: string }>();
+  const params = useLocalSearchParams<{ formId: string; category?: string }>();
+  const formId = params.formId;
   const { can, canAny } = useCan();
   const allowed = canAny(["manage_events", "view_event_reports"]) || can("manage_events");
   const form = useForm(allowed ? formId : undefined);
@@ -28,15 +31,27 @@ export default function FormResponsesScreen() {
   const refreshControl = usePullToRefresh();
   const [view, setView] = useState<ViewMode>("cards");
   const [search, setSearch] = useState("");
+  // Opened from a category in the event's At a glance: only that category's
+  // valid registrations, until "Show all".
+  const [category, setCategory] = useState<string | null>(params.category ?? null);
   const [downloading, setDownloading] = useState(false);
 
   const columns = useMemo(() => (form.data ? responseColumns(form.data) : []), [form.data]);
   const all = useMemo(() => responses.data ?? [], [responses.data]);
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return all;
-    return all.filter((r) => columns.some((c) => c.value(r).toLowerCase().includes(q)));
-  }, [all, columns, search]);
+    const inCategory =
+      category == null
+        ? all
+        : all.filter(
+            (r) =>
+              r.status === "valid" &&
+              (category === NOT_GIVEN ? !r.standard.position : r.standard.position === category),
+          );
+    if (!q) return inCategory;
+    return inCategory.filter((r) => columns.some((c) => c.value(r).toLowerCase().includes(q)));
+  }, [all, columns, search, category]);
+  const filtered = Boolean(search.trim()) || category != null;
 
   if (!allowed) return <Centered><Text style={styles.muted}>Only form admins can see responses.</Text></Centered>;
   if (form.isLoading) return <Centered><Text style={styles.muted}>Loading…</Text></Centered>;
@@ -65,12 +80,20 @@ export default function FormResponsesScreen() {
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.count}>
         {all.length} Response{all.length === 1 ? "" : "s"}
-        {search.trim() ? ` · ${rows.length} shown` : ""}
+        {filtered ? ` · ${rows.length} shown` : ""}
       </Text>
+      {category != null ? (
+        <View style={styles.filterRow}>
+          <Text style={styles.filterText}>Category: {category}</Text>
+          <Pressable onPress={() => setCategory(null)} accessibilityRole="button" hitSlop={8}>
+            <Text style={styles.filterClear}>Show all</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <Button title={downloading ? "Preparing…" : "⬇ Download CSV"} onPress={download} disabled={downloading} />
       <Input value={search} onChangeText={setSearch} placeholder="Search name, email, phone or any answer" autoCorrect={false} />
       <Segmented value={view} options={VIEW_OPTIONS} onChange={setView} />
-      {search.trim() && rows.length !== all.length ? (
+      {filtered && rows.length !== all.length ? (
         <Text style={styles.muted}>The download includes only the responses shown.</Text>
       ) : null}
     </View>
@@ -81,7 +104,7 @@ export default function FormResponsesScreen() {
   ) : responses.error ? (
     <Text style={styles.error}>{"Couldn't load responses. Pull down to try again."}</Text>
   ) : (
-    <Text style={styles.muted}>{all.length === 0 ? "No responses yet." : "No response matches your search."}</Text>
+    <Text style={styles.muted}>{all.length === 0 ? "No responses yet." : category != null && !search.trim() ? "No valid registrations in this category." : "No response matches your search."}</Text>
   );
 
   return (
@@ -171,6 +194,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.huge },
   header: { gap: spacing.sm },
+  filterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.saffron[50],
+  },
+  filterText: { ...typography.bodyMedium, color: colors.text, flexShrink: 1 },
+  filterClear: { ...typography.label, color: colors.saffron[700] },
   title: { ...typography.h3, color: colors.text },
   count: { ...typography.bodyMedium, color: colors.saffron[700] },
   muted: { ...typography.body, color: colors.neutral[500], textAlign: "center", marginTop: spacing.md },

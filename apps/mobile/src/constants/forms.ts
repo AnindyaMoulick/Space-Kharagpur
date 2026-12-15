@@ -43,6 +43,6 @@ export const FIXED_REGISTRATION_FIELDS = [
   "Roll No",
   "Hall",
   "Year",
-  "Position",
   "Category",
+  "Group",
 ] as const;

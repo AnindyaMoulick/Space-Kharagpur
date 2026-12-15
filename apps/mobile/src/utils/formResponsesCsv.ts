@@ -23,8 +23,8 @@ const STANDARD: { key: OptionalRegistrationField; label: string }[] = [
   { key: "roll_no", label: "Roll No" },
   { key: "hall", label: "Hall" },
   { key: "year", label: "Year" },
-  { key: "position", label: "Position" },
-  { key: "category", label: "Category" },
+  { key: "position", label: "Category" },
+  { key: "category", label: "Group" },
 ];
 
 /**
@@ -47,6 +47,13 @@ export function responseColumns(form: EventForm): ResponseColumn[] {
     for (const field of STANDARD) {
       if (!hidden.includes(field.key)) {
         columns.push({ key: field.key, label: field.label, value: (r) => r.standard[field.key] ?? "" });
+        if (field.key === "position") {
+          columns.push({
+            key: "family_count",
+            label: "Family Members",
+            value: (r) => r.standard.family_count ?? "0",
+          });
+        }
       }
     }
     if (form.ask_prasad) {

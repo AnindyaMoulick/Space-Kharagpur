@@ -20,6 +20,7 @@ import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { KeyboardAwareScrollView } from "../../../components/keyboard";
 import { DateTimeField } from "../../../components/homeContent/formParts";
 import { Button, Card, Centered, Hint, Input, Label, Segmented, SwitchRow, formStyles } from "../../../components/forms/ui";
+import { AddOptionButton } from "../../../components/forms/OptionListEditor";
 import { FIXED_REGISTRATION_FIELDS, QUESTION_TYPES, questionTypeHasOptions } from "../../../constants/forms";
 import { fromLocalInput, toLocalInput } from "../../../utils/dateTime";
 
@@ -41,6 +42,8 @@ type Draft = {
   askSeva: boolean;
   askPrasad: boolean;
   hiddenFields: OptionalRegistrationField[];
+  /** Category options (saved as forms.positions). */
+  positions: string[];
   questions: FormQuestion[];
   sourceFormId: string | null;
 };
@@ -51,9 +54,12 @@ const OPTIONAL_FIELDS: { key: OptionalRegistrationField; label: string }[] = [
   { key: "roll_no", label: "Roll No" },
   { key: "hall", label: "Hall" },
   { key: "year", label: "Year" },
-  { key: "position", label: "Position" },
-  { key: "category", label: "Category" },
+  { key: "position", label: "Category" },
+  { key: "category", label: "Group" },
 ];
+
+/** Category options a new form starts with; editable per form. */
+const DEFAULT_CATEGORIES = ["Student", "Faculty", "Staff", "Congregation Devotee", "Others"];
 
 export default function FormEditScreen() {
   const params = useLocalSearchParams<{ eventId?: string; formId?: string }>();
@@ -91,6 +97,7 @@ export default function FormEditScreen() {
           askSeva: f.ask_seva,
           askPrasad: f.ask_prasad,
           hiddenFields: f.hidden_fields ?? [],
+          positions: f.positions?.length ? f.positions : DEFAULT_CATEGORIES,
           questions: f.questions ?? [],
           sourceFormId: f.source_form_id,
         }}
@@ -111,6 +118,7 @@ export default function FormEditScreen() {
       askSeva: source?.ask_seva ?? true,
       askPrasad: source?.ask_prasad ?? true,
       hiddenFields: source?.hidden_fields ?? [],
+      positions: source?.positions?.length ? [...source.positions] : DEFAULT_CATEGORIES,
       questions: source ? cloneQuestions(source.questions ?? []) : [],
       sourceFormId: source?.id ?? null,
     });
@@ -161,6 +169,7 @@ function FormEditor({
   const [hiddenFields, setHiddenFields] = useState<OptionalRegistrationField[]>(initial.hiddenFields);
   const toggleField = (key: OptionalRegistrationField, include: boolean) =>
     setHiddenFields((hidden) => (include ? hidden.filter((k) => k !== key) : [...new Set([...hidden, key])]));
+  const [positions, setPositions] = useState<string[]>(initial.positions);
   const [questions, setQuestions] = useState<FormQuestion[]>(initial.questions);
   const sourceFormId = initial.sourceFormId;
 
@@ -214,6 +223,7 @@ function FormEditor({
         ask_seva: askSeva,
         ask_prasad: askPrasad,
         hidden_fields: hiddenFields,
+        positions,
         questions: cleaned,
       },
       {
@@ -275,6 +285,26 @@ function FormEditor({
             onChange={(include) => toggleField(field.key, include)}
           />
         ))}
+        {!hiddenFields.includes("position") ? (
+          <View style={styles.categoryRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.categoryLabel}>Category options (required on the form)</Text>
+              <Text style={styles.choiceMeta}>{positions.join(", ")}</Text>
+              <Text style={styles.choiceMeta}>Anyone not a Student is also asked how many family members are coming.</Text>
+            </View>
+            <AddOptionButton
+              label="Category"
+              options={positions}
+              onSave={async (next) => {
+                if (next.length === 0) {
+                  Alert.alert("Keep at least one", "The Category field needs at least one option.");
+                  return;
+                }
+                setPositions(next);
+              }}
+            />
+          </View>
+        ) : null}
         <SwitchRow label="Ask prasad choice" hint="Normal prasad or phalahar (Ekadashi)" value={askPrasad} onChange={setAskPrasad} />
         <SwitchRow
           label="Ask seva sign-up"
@@ -417,6 +447,8 @@ const styles = StyleSheet.create({
   },
   choiceTitle: { ...typography.cardTitle, color: colors.text },
   choiceMeta: { ...typography.caption, color: colors.neutral[600] },
+  categoryRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
+  categoryLabel: { ...typography.label, color: colors.text },
   optionsTitle: { ...typography.caption, color: colors.neutral[600], marginTop: spacing.xs },
   optionRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   optionInput: { flex: 1 },
