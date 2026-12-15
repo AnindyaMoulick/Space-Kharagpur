@@ -655,6 +655,8 @@ export type CheckInResult = {
   result: "checked_in" | "already" | "invalid" | "form_link" | "not_allowed" | "wrong_event";
   name?: string;
   event?: string;
+  /** Student, Staff, Others… as entered on the form. */
+  position?: string | null;
   prasad?: PrasadChoice | null;
   scanned_at?: string;
 };

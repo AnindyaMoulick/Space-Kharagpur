@@ -13,7 +13,6 @@ import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { Button, Card, Centered, Hint, Input, Label, Segmented, formStyles } from "../../components/forms/ui";
 import { CameraScanner } from "../../components/checkin/CameraScanner";
 import { expoCamera } from "../../components/checkin/camera";
-import { formatDateTime } from "../../utils/dateTime";
 
 // Attendance and prasad check-in. Devotees with manage_attendance (event
 // entry) and/or manage_prasadam (prasad counter) scan the QR on a person's pass (SSF:REG:<code>, shown after they submit a
@@ -192,27 +191,36 @@ const TONES = {
   bad: { bg: "#FBE0DC", fg: "#9B2C1E", border: "#E39A8F" },
 };
 
-function describe(entry: Logged): { tone: keyof typeof TONES; title: string; detail?: string } {
+type Described = {
+  tone: keyof typeof TONES;
+  title: string;
+  detail?: string;
+  /** For a real pass: exactly the three things the person at the gate needs. */
+  person?: { name: string; position: string; prasad: string };
+};
+
+function personOf(r: CheckInResult): Described["person"] {
+  return {
+    name: r.name?.trim() || "—",
+    position: r.position?.trim() || "Not given",
+    prasad: r.prasad ? (PRASAD_LABEL[r.prasad] ?? r.prasad) : "Not chosen",
+  };
+}
+
+function describe(entry: Logged): Described {
   const r = entry.result;
-  const what = entry.mode === "event" ? "checked in" : "given prasad";
+  const what = entry.mode === "event" ? "Checked in" : "Prasad given";
   switch (r.result) {
     case "checked_in":
-      return {
-        tone: "good",
-        title: `✓ ${r.name ?? "Pass"} ${what}`,
-        detail:
-          entry.mode === "prasad"
-            ? (r.prasad ? PRASAD_LABEL[r.prasad] : "No prasad choice on the form") + (r.event ? ` · ${r.event}` : "")
-            : r.event,
-      };
+      return { tone: "good", title: `✓ ${what}`, person: personOf(r) };
     case "already":
       return {
         tone: "warn",
-        title: `${r.name ?? "This pass"} was already ${what}`,
-        detail: r.scanned_at ? `at ${formatDateTime(r.scanned_at)}` : undefined,
+        title: entry.mode === "event" ? "Already checked in" : "Prasad already given",
+        person: personOf(r),
       };
     case "wrong_event":
-      return { tone: "bad", title: "Pass is for a different event", detail: `${r.name ?? ""} · ${r.event ?? ""}` };
+      return { tone: "bad", title: "Pass is for a different event", person: personOf(r) };
     case "form_link":
       return { tone: "bad", title: "That’s the form’s QR, not a pass", detail: "Ask for the pass shown after they registered." };
     case "invalid":
@@ -244,15 +252,27 @@ function summaryLine(result: Logged["result"]): string {
 }
 
 function ResultCard({ entry }: { entry: Logged }) {
-  const { tone, title, detail } = describe(entry);
+  const { tone, title, detail, person } = describe(entry);
   const palette = TONES[tone];
   return (
     <View
       style={[styles.result, { backgroundColor: palette.bg, borderColor: palette.border }]}
       accessibilityLiveRegion="polite"
     >
-      <Text style={[styles.resultTitle, { color: palette.fg }]}>{title}</Text>
-      {detail ? <Text style={[styles.resultDetail, { color: palette.fg }]}>{detail}</Text> : null}
+      <Text style={[styles.resultStatus, { color: palette.fg }]}>{title}</Text>
+      {person ? (
+        <>
+          <Text style={[styles.resultTitle, { color: palette.fg }]}>{person.name}</Text>
+          <Text style={[styles.resultDetail, { color: palette.fg }]}>
+            Position: <Text style={styles.resultValue}>{person.position}</Text>
+          </Text>
+          <Text style={[styles.resultDetail, { color: palette.fg }]}>
+            Prasad: <Text style={styles.resultValue}>{person.prasad}</Text>
+          </Text>
+        </>
+      ) : detail ? (
+        <Text style={[styles.resultDetail, { color: palette.fg }]}>{detail}</Text>
+      ) : null}
     </View>
   );
 }
@@ -286,6 +306,8 @@ const styles = StyleSheet.create({
   result: { borderRadius: radii.lg, borderWidth: 1, padding: spacing.lg, marginTop: spacing.md, gap: 4 },
   resultTitle: { ...typography.h3 },
   resultDetail: { ...typography.body },
+  resultStatus: { ...typography.bodyMedium },
+  resultValue: { fontWeight: "700" },
   inputRow: { flexDirection: "row", gap: spacing.sm },
   logLine: { ...typography.caption, color: colors.neutral[600], paddingVertical: 2 },
 });
