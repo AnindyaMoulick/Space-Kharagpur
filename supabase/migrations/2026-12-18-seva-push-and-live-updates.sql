@@ -98,7 +98,6 @@ begin
     'services', 'service_volunteers', 'service_comments',
     'daily_sevas', 'daily_seva_bookings',
     'classes', 'class_sections', 'audio_folders', 'audio_tracks',
-    'darshans',
     'notifications', 'notification_comments',
     'announcements', 'home_events', 'programs',
     'events', 'forms', 'app_settings', 'seva_types', 'event_seva',

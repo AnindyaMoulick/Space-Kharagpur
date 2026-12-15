@@ -16,8 +16,7 @@ create table devotees (
   age integer check (age > 0 and age < 130),
   avatar_url text,
   is_admin boolean not null default false,
-  -- Opt-in for the "new Darshan published" push notification — see the
-  -- darshans/device_push_tokens tables below.
+  -- Opt-in for the Darshan push notification.
   darshan_notifications_enabled boolean not null default true,
   -- Same, for a new class arriving on the channel (sync-youtube sends it).
   class_notifications_enabled boolean not null default true,
@@ -264,84 +263,6 @@ create table youtube_sync_state (
 );
 
 insert into youtube_sync_state (id) values (1) on conflict (id) do nothing;
-
--- Deity Darshan: daily Deity photographs, added by any signed-in devotee
--- (not admin-only), reviewed before going public. The one table in this
--- schema anon gets a read policy on (darshans_select below) — devotees and
--- drop-in visitors alike should be able to see today's Darshan without
--- signing in first.
-create table darshans (
-  id uuid primary key default gen_random_uuid(),
-  darshan_date date not null,
-  slot text not null check (
-    slot in ('mangala_aarti', 'shringar', 'raj_bhoga', 'dhoop', 'sandhya', 'shayana', 'special')
-  ),
-  title text,
-  caption text,
-  -- Path within the "darshan-images" storage bucket, not a full URL. Null on
-  -- rows uploaded after the Google Drive switch — those carry drive_file_id
-  -- instead. The two backends coexist; darshans_has_storage below requires
-  -- one of them.
-  image_path text,
-  thumb_path text,
-  -- Google Drive file ids. The bytes live in the temple's Drive under the
-  -- configured "Darshan Photos" folder; the app reaches them through the
-  -- darshan-image edge function, never a public Drive link.
-  drive_file_id text,
-  drive_thumb_file_id text,
-  -- The year/month folder the file was filed into — see drive_folders.
-  drive_folder_id text,
-  width int,
-  height int,
-  -- Whoever added this. Null means the uploader's account was later
-  -- deleted; the darshan itself outlives that.
-  created_by uuid references devotees (id) on delete set null,
-  -- Visible to nobody but the uploader and admins until this is true —
-  -- every submission is reviewed before it's public, admin-added or not.
-  is_published boolean not null default false,
-  created_at timestamptz not null default now(),
-  unique (darshan_date, slot),
-  -- Exactly one storage backend per row: bucket path or Drive file.
-  constraint darshans_has_storage check (image_path is not null or drive_file_id is not null)
-);
-
--- =========================================================================
--- Google Drive bookkeeping (backend-only tables)
--- =========================================================================
--- Both have RLS enabled and no policies at all: no client can touch them.
--- The darshan-drive-* edge functions use the service role, which bypasses RLS.
-
--- Year/month folder ids under the configured "Darshan Photos" root. Without
--- this cache every upload would re-ask Drive whether "2026/August" exists,
--- and two uploads racing on the 1st of a month could each create their own.
--- The unique path is what makes that race converge on one folder.
-create table drive_folders (
-  id uuid primary key default gen_random_uuid(),
-  path text not null unique,
-  drive_folder_id text not null,
-  created_at timestamptz not null default now()
-);
-
--- Drive files whose delete failed after their darshans row was already
--- removed (see supabase/functions/darshan-drive-delete). Recorded rather than
--- retried inline, so the leftover is recoverable instead of lost.
-create table drive_orphans (
-  id uuid primary key default gen_random_uuid(),
-  drive_file_id text not null,
-  darshan_id uuid,
-  created_at timestamptz not null default now(),
-  cleaned_at timestamptz
-);
-
--- devotee_id (not a direct auth.users reference) to match every other
--- per-devotee table in this schema — devotees.id already is the auth.users
--- id 1:1.
-create table darshan_favorites (
-  devotee_id uuid not null references devotees (id) on delete cascade,
-  darshan_id uuid not null references darshans (id) on delete cascade,
-  created_at timestamptz not null default now(),
-  primary key (devotee_id, darshan_id)
-);
 
 -- One row per (devotee, device); expo_push_token is globally unique since
 -- Expo issues one per installation, not per account.
@@ -796,11 +717,6 @@ alter table yatras enable row level security;
 alter table notifications enable row level security;
 alter table notification_comments enable row level security;
 alter table admin_messages enable row level security;
-alter table darshans enable row level security;
-alter table darshan_favorites enable row level security;
--- Deliberately policy-less: see the note on their definitions above.
-alter table drive_folders enable row level security;
-alter table drive_orphans enable row level security;
 alter table device_push_tokens enable row level security;
 alter table youtube_sync_state enable row level security;
 
@@ -980,35 +896,6 @@ create policy audio_tracks_delete on audio_tracks
 create policy youtube_sync_state_select on youtube_sync_state
   for select using (auth.uid() is not null);
 
--- darshans: is_admin() sees everything; a devotee also sees their own
--- unpublished submissions (created_by = auth.uid()); everyone else —
--- including anon, deliberately — sees only published rows.
-create policy darshans_select on darshans
-  for select using (is_admin() or is_published = true or created_by = auth.uid());
-
--- Any signed-in devotee can add a darshan — created_by must be their own
--- id, so nobody can submit under someone else's name.
-create policy darshans_insert on darshans
-  for insert with check (auth.uid() is not null and created_by = auth.uid());
-
--- A devotee can only edit/remove their OWN submission, and only while
--- still unpublished — once admin publishes it, only admin can touch it.
-create policy darshans_update on darshans
-  for update using (is_admin() or (created_by = auth.uid() and is_published = false));
-
-create policy darshans_delete on darshans
-  for delete using (is_admin() or (created_by = auth.uid() and is_published = false));
-
--- darshan_favorites: a devotee only ever sees/writes their own favorites.
-create policy darshan_favorites_select on darshan_favorites
-  for select using (devotee_id = auth.uid());
-
-create policy darshan_favorites_insert on darshan_favorites
-  for insert with check (devotee_id = auth.uid());
-
-create policy darshan_favorites_delete on darshan_favorites
-  for delete using (devotee_id = auth.uid());
-
 -- device_push_tokens: a devotee manages only their own device rows.
 create policy device_push_tokens_select on device_push_tokens
   for select using (devotee_id = auth.uid());
@@ -1114,8 +1001,6 @@ create unique index audio_tracks_youtube_id_key on audio_tracks (youtube_id) whe
 create unique index audio_folders_youtube_playlist_id_key
   on audio_folders (youtube_playlist_id)
   where youtube_playlist_id is not null;
-create index darshans_date_slot_idx on darshans (darshan_date desc, slot);
-create unique index darshans_drive_file_id_key on darshans (drive_file_id) where drive_file_id is not null;
 create index device_push_tokens_devotee_id_idx on device_push_tokens (devotee_id);
 
 -- =========================================================================
@@ -1173,41 +1058,6 @@ create policy audio_admin_update on storage.objects
 
 create policy audio_admin_delete on storage.objects
   for delete using (bucket_id = 'audio' and is_admin());
-
--- =========================================================================
--- Storage: darshan-images bucket
--- =========================================================================
--- Public read (anon browses Darshan same as everyone). Writes are
--- owner-scoped by path, not admin-only — same shape as "avatars", not
--- "audio": any devotee can add a darshan, at path
--- "{devotee_id}/{date}/{slot}-{stamp}.jpg" (see useCreateDarshan in
--- packages/api/src/queries/darshan.ts), and the policy checks that leading
--- folder segment against auth.uid().
-
-insert into storage.buckets (id, name, public)
-values ('darshan-images', 'darshan-images', true)
-on conflict (id) do nothing;
-
-create policy darshan_images_public_read on storage.objects
-  for select using (bucket_id = 'darshan-images');
-
-create policy darshan_images_owner_insert on storage.objects
-  for insert with check (
-    bucket_id = 'darshan-images'
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
-
-create policy darshan_images_owner_or_admin_update on storage.objects
-  for update using (
-    bucket_id = 'darshan-images'
-    and (is_admin() or (storage.foldername(name))[1] = auth.uid()::text)
-  );
-
-create policy darshan_images_owner_or_admin_delete on storage.objects
-  for delete using (
-    bucket_id = 'darshan-images'
-    and (is_admin() or (storage.foldername(name))[1] = auth.uid()::text)
-  );
 
 -- =========================================================================
 -- Forms & Attendance module
@@ -2356,30 +2206,6 @@ create policy yatras_update on yatras for update using ((select has_permission('
 drop policy if exists yatras_delete on yatras;
 create policy yatras_delete on yatras for delete using ((select has_permission('manage_yatras')));
 
--- darshans -> manage_darshan
-drop policy if exists darshans_select on darshans;
-create policy darshans_select on darshans
-  for select using ((select has_permission('manage_darshan')) or is_published = true or created_by = auth.uid());
-drop policy if exists darshans_update on darshans;
-create policy darshans_update on darshans
-  for update using ((select has_permission('manage_darshan')) or (created_by = auth.uid() and is_published = false));
-drop policy if exists darshans_delete on darshans;
-create policy darshans_delete on darshans
-  for delete using ((select has_permission('manage_darshan')) or (created_by = auth.uid() and is_published = false));
-
-drop policy if exists darshan_images_owner_or_admin_update on storage.objects;
-create policy darshan_images_owner_or_admin_update on storage.objects
-  for update using (
-    bucket_id = 'darshan-images'
-    and ((select has_permission('manage_darshan')) or (storage.foldername(name))[1] = auth.uid()::text)
-  );
-drop policy if exists darshan_images_owner_or_admin_delete on storage.objects;
-create policy darshan_images_owner_or_admin_delete on storage.objects
-  for delete using (
-    bucket_id = 'darshan-images'
-    and ((select has_permission('manage_darshan')) or (storage.foldername(name))[1] = auth.uid()::text)
-  );
-
 -- notices -> manage_announcements. Personal (targeted) reminders stay
 -- visible to their recipient and admins only.
 drop policy if exists notifications_insert on notifications;
@@ -2449,9 +2275,9 @@ create policy feedback_responses_admin on feedback_responses
 -- =========================================================================
 -- A restrictive policy is ANDed with the permissive ones above, so this
 -- one rule covers every table without touching each table's own policies.
--- Only the signed-in role is affected: published darshans stay readable to
--- anon. On devotees a removed person can still read their own row, which is
--- how the app learns to show "your access was removed" and sign them out.
+-- Only the signed-in role is affected. On devotees a removed person can
+-- still read their own row, which is how the app learns to show "your
+-- access was removed" and sign them out.
 
 do $$
 declare

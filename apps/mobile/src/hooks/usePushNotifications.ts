@@ -121,7 +121,8 @@ function openFromNotification(data: PushData) {
       }
       return;
   }
-  if (data.darshanId) router.push({ pathname: "/darshan/[id]", params: { id: data.darshanId } });
+  // Old "new Darshan" pushes carried a darshanId; the photos now live in Drive.
+  if (data.darshanId) router.push("/darshan");
 }
 
 /**

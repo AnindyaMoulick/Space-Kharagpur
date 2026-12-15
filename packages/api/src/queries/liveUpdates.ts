@@ -18,7 +18,6 @@ const TABLE_QUERY_PREFIXES: Record<string, QueryKey[]> = {
   class_sections: [["class_sections"], ["classes"]],
   audio_folders: [["audio_folders"]],
   audio_tracks: [["audio_tracks"], ["audio_folders"]],
-  darshans: [["darshan"], ["darshan_favorites"]],
   notifications: [["notifications"]],
   notification_comments: [["notification_comments"]],
   announcements: [["announcements"]],

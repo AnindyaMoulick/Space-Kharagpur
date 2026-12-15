@@ -54,7 +54,7 @@ export function useRegisterPushToken() {
 
 /**
  * Flips devotees.darshan_notifications_enabled — the one preference gating
- * whether send-darshan-push includes this devotee at all. Reuses
+ * whether this devotee gets Darshan pushes. Reuses
  * useUpdateDevotee's underlying table but is a separate mutation (rather
  * than exporting useUpdateDevotee itself for this) so the notification
  * settings screen doesn't need to import the full devotee-profile-edit

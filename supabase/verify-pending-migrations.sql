@@ -2,11 +2,8 @@
 -- (The Dashboard editor has cut long scripts short at a $$ block before,
 -- so check rather than trusting a green "Success".)
 
-select 'darshans.drive_file_id' as object, exists (
-  select 1 from information_schema.columns where table_name = 'darshans' and column_name = 'drive_file_id') as ok
-union all select 'drive_folders table', to_regclass('public.drive_folders') is not null
-union all select 'classes.description', exists (
-  select 1 from information_schema.columns where table_name = 'classes' and column_name = 'description')
+select 'classes.description' as object, exists (
+  select 1 from information_schema.columns where table_name = 'classes' and column_name = 'description') as ok
 union all select 'classes.search_tsv', exists (
   select 1 from information_schema.columns where table_name = 'classes' and column_name = 'search_tsv')
 union all select 'devotees.class_notifications_enabled', exists (

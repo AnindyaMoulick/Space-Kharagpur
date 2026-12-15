@@ -10,8 +10,6 @@ export * from "./queries/notificationComments";
 export * from "./queries/classes";
 export * from "./queries/audio";
 export * from "./queries/youtubeSync";
-export * from "./queries/darshan";
-export * from "./queries/darshanFavorites";
 export * from "./queries/pushTokens";
 export * from "./queries/yatras";
 export * from "./queries/vaishnavaCalendar";

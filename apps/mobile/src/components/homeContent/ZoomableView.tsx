@@ -9,7 +9,7 @@ const DISMISS_VELOCITY = 800;
 
 /**
  * Pinch-to-zoom + double-tap zoom + swipe-down-to-dismiss around any
- * content (an image, normally). Used by the darshan viewer (ZoomableImage)
+ * content (an image, normally). Used by the darshan viewer
  * and the full-screen image viewer for announcements and events.
  *
  * Pan only dismisses while unzoomed (scale === 1) — once zoomed in, the

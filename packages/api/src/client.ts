@@ -41,25 +41,6 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   },
 });
 
-/**
- * The current access token, mirrored into a plain variable.
- *
- * supabase.auth.getSession() is async, but building an <Image> source URL
- * happens during render — see getDarshanImageSource(), which needs the token
- * to address the `darshan-image` edge function. onAuthStateChange fires on
- * sign-in, sign-out and every silent refresh (autoRefreshToken above), so
- * this stays current without anyone polling for it.
- */
-let currentAccessToken: string | null = null;
-
-supabase.auth.getSession().then(({ data }) => {
-  currentAccessToken = data.session?.access_token ?? null;
-});
-
-supabase.auth.onAuthStateChange((_event, session) => {
-  currentAccessToken = session?.access_token ?? null;
-});
-
 // Supabase's React Native guidance: only refresh tokens while the app is in
 // the foreground, so a backgrounded app doesn't burn requests (and a
 // returning one refreshes straight away).
@@ -71,17 +52,4 @@ if (Platform.OS !== "web") {
       supabase.auth.stopAutoRefresh();
     }
   });
-}
-
-export function getAccessTokenSync(): string | null {
-  return currentAccessToken;
-}
-
-/**
- * Absolute URL of a deployed edge function. Derived from the project URL
- * rather than configured separately, so there is one thing to point at a
- * different environment.
- */
-export function functionUrl(name: string): string {
-  return `${supabaseUrl}/functions/v1/${name}`;
 }

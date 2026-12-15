@@ -6,14 +6,6 @@ export type ServiceType = "open" | "closed";
 export type VolunteerStatus = "confirmed" | "pending" | "rejected";
 export type NotificationType = "general" | "reminder";
 export type DevoteeGender = "male" | "female";
-export type DarshanSlot =
-  | "mangala_aarti"
-  | "shringar"
-  | "raj_bhoga"
-  | "dhoop"
-  | "sandhya"
-  | "shayana"
-  | "special";
 export type PushPlatform = "ios" | "android" | "web";
 export type SevaShift = "morning" | "midday" | "evening";
 export type SevaCategory = "altar" | "kitchen_prep" | "kitchen_cleaning" | "maintenance";
@@ -311,44 +303,6 @@ export type YoutubeSyncState = {
   last_error: string | null;
   videos_added: number;
   audio_added: number;
-};
-
-export type Darshan = {
-  id: string;
-  /** ISO date string ("YYYY-MM-DD"), not a timestamp — a Darshan belongs to a calendar day, not a moment. */
-  darshan_date: string;
-  slot: DarshanSlot;
-  title: string | null;
-  caption: string | null;
-  /**
-   * Path within the "darshan-images" storage bucket. Null on anything
-   * uploaded after the Google Drive switch — those carry drive_file_id
-   * instead. Use getDarshanImageSource(), which picks the right backend.
-   */
-  image_path: string | null;
-  thumb_path: string | null;
-  /**
-   * Google Drive file id. The bytes live in the temple's Drive; the app
-   * reads them through the `darshan-image` edge function, which checks the
-   * caller's session and streams the file — the Drive folder itself is never
-   * public and no devotee signs in to Google.
-   */
-  drive_file_id: string | null;
-  drive_thumb_file_id: string | null;
-  /** The year/month Drive folder the file was filed into. */
-  drive_folder_id: string | null;
-  width: number | null;
-  height: number | null;
-  /** Who added this — any signed-in devotee, not just admin. Null if that account was later deleted. */
-  created_by: string | null;
-  is_published: boolean;
-  created_at: string;
-};
-
-export type DarshanFavorite = {
-  devotee_id: string;
-  darshan_id: string;
-  created_at: string;
 };
 
 export type DevicePushToken = {
@@ -725,8 +679,6 @@ export interface Database {
       audio_folders: Table<AudioFolder, Partial<AudioFolder> & { name: string }>;
       audio_tracks: Table<AudioTrack, Partial<AudioTrack> & { title: string }>;
       youtube_sync_state: Table<YoutubeSyncState, Partial<YoutubeSyncState> & { id: number }>;
-      darshans: Table<Darshan, Partial<Darshan> & { darshan_date: string; slot: DarshanSlot }>;
-      darshan_favorites: Table<DarshanFavorite, Partial<DarshanFavorite> & { devotee_id: string; darshan_id: string }>;
       device_push_tokens: Table<
         DevicePushToken,
         Partial<DevicePushToken> & { devotee_id: string; expo_push_token: string; platform: PushPlatform }

@@ -45,16 +45,8 @@ export default function DarshanLayout() {
         name="index"
         options={{ title: "Darshan", headerLeft: () => <DrawerToggleButton tintColor={colors.text} /> }}
       />
-      {/* Darshan now comes from the public Google Drive folder (see
-          hooks/useDriveDarshan.ts). The old in-app archive, favorites and
-          upload screens are no longer linked from anywhere; they stay
-          registered so an old link still opens rather than crashing. */}
+      {/* Darshan photos come from the public Google Drive folder (see hooks/useDriveDarshan.ts). */}
       <Stack.Screen name="schedule" options={{ title: "Darshan Schedule" }} />
-      <Stack.Screen name="archive" options={{ title: "Archive" }} />
-      <Stack.Screen name="favorites" options={{ title: "Favorites" }} />
-      <Stack.Screen name="upload" options={{ title: "Add Darshan" }} />
-      {/* Full-screen viewer manages its own header (dark, auto-hiding overlay) — see [id].tsx. */}
-      <Stack.Screen name="[id]" options={{ headerShown: false }} />
     </Stack>
   );
 }
