@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useCan, useForm, useFormResponses, type FormResponse } from "@space-kharagpur/api";
-import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { colors, fontFamily, radii, spacing, typography } from "@space-kharagpur/ui";
 import { Button, Centered, Input, Segmented, StatusPill } from "../../../components/forms/ui";
 import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 import { buildCsv, csvFileName, responseColumns, saveCsv, type ResponseColumn } from "../../../utils/formResponsesCsv";
@@ -93,6 +93,9 @@ export default function FormResponsesScreen() {
       <Button title={downloading ? "Preparing…" : "⬇ Download CSV"} onPress={download} disabled={downloading} />
       <Input value={search} onChangeText={setSearch} placeholder="Search name, email, phone or any answer" autoCorrect={false} />
       <Segmented value={view} options={VIEW_OPTIONS} onChange={setView} />
+      {form.data.kind === "registration" ? (
+        <Text style={styles.servedNote}>Green name ✓ = prasad check-in done</Text>
+      ) : null}
       {filtered && rows.length !== all.length ? (
         <Text style={styles.muted}>The download includes only the responses shown.</Text>
       ) : null}
@@ -144,7 +147,10 @@ function ResponseCard({ response, columns }: { response: FormResponse; columns: 
     <Pressable style={styles.card} onPress={() => setOpen((o) => !o)} accessibilityState={{ expanded: open }}>
       <View style={styles.cardTop}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.cardName}>{(name && name.value(response)) || "Anonymous"}</Text>
+          <Text style={[styles.cardName, response.prasadServed && styles.served]}>
+            {(name && name.value(response)) || "Anonymous"}
+          </Text>
+          {response.prasadServed ? <Text style={styles.servedNote}>✓ Prasad given</Text> : null}
           {contact && contact.value(response) ? <Text style={styles.meta}>{contact.value(response)}</Text> : null}
           {submitted ? <Text style={styles.meta}>{submitted.value(response)}</Text> : null}
         </View>
@@ -179,8 +185,12 @@ function ResponseTable({ rows, columns }: { rows: FormResponse[]; columns: Respo
         {rows.map((r, i) => (
           <View key={r.id} style={[styles.tr, i % 2 === 1 && styles.trAlt]}>
             {columns.map((c) => (
-              <Text key={c.key} style={styles.td} numberOfLines={4}>
-                {c.value(r)}
+              <Text
+                key={c.key}
+                style={[styles.td, c.key === "name" && r.prasadServed && [styles.served, styles.servedCell]]}
+                numberOfLines={4}
+              >
+                {c.key === "name" && r.prasadServed ? `✓ ${c.value(r)}` : c.value(r)}
               </Text>
             ))}
           </View>
@@ -194,6 +204,10 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.huge },
   header: { gap: spacing.sm },
+  // Prasad check-in done: the name turns green (cards and table).
+  served: { color: "#1E6B34" },
+  servedCell: { fontFamily: fontFamily.semiBold, backgroundColor: "#DFF5E3" },
+  servedNote: { ...typography.caption, color: "#1E6B34", fontFamily: fontFamily.semiBold },
   filterRow: {
     flexDirection: "row",
     alignItems: "center",

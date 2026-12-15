@@ -31,7 +31,8 @@ const TABLE_QUERY_PREFIXES: Record<string, QueryKey[]> = {
   event_seva: [["events"], ["public-form"]],
   registrations: [["events"], ["forms"]],
   feedback_responses: [["events"], ["forms"]],
-  check_ins: [["events"]],
+  // ["forms"]: the response viewer marks who has had prasad.
+  check_ins: [["events"], ["forms"]],
   yatras: [["yatras"]],
   vaishnava_events: [["vaishnava-calendar"]],
 };

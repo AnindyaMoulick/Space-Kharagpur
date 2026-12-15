@@ -22,6 +22,8 @@ export type FormResponse = {
   answers: Record<string, FormAnswer>;
   /** Pass code, registration forms only. */
   code: string | null;
+  /** Registration forms: prasad check-in done for this pass. */
+  prasadServed?: boolean;
 };
 
 function byId(answers: FormAnswer[] | null | undefined): Record<string, FormAnswer> {
@@ -41,11 +43,12 @@ export function useFormResponses(form: Pick<EventForm, "id" | "kind"> | undefine
       if (form.kind === "registration") {
         const { data, error } = await supabase
           .from("registrations")
-          .select("*")
+          .select("*, check_ins(type)")
           .eq("form_id", form.id)
           .order("submitted_at", { ascending: false });
         if (error) throw error;
-        return (data as Registration[]).map((r) => ({
+        type Row = Registration & { check_ins: { type: string }[] | null };
+        return (data as unknown as Row[]).map((r) => ({
           id: r.id,
           submittedAt: r.submitted_at,
           name: r.name,
@@ -53,6 +56,7 @@ export function useFormResponses(form: Pick<EventForm, "id" | "kind"> | undefine
           phone: r.phone,
           status: r.status,
           code: r.code,
+          prasadServed: (r.check_ins ?? []).some((c) => c.type === "prasad"),
           standard: {
             roll_no: r.roll_no,
             hall: r.hall,
