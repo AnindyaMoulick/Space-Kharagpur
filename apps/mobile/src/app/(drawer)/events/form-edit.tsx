@@ -11,6 +11,7 @@ import {
   useSaveForm,
   type EventForm,
   type FormQuestion,
+  type OptionalRegistrationField,
   type FormStatus,
   type QuestionType,
   useCan,
@@ -38,9 +39,20 @@ type Draft = {
   deadline: string;
   askSeva: boolean;
   askPrasad: boolean;
+  hiddenFields: OptionalRegistrationField[];
   questions: FormQuestion[];
   sourceFormId: string | null;
 };
+
+/** Standard fields an admin can switch off per form. Name and Email always stay. */
+const OPTIONAL_FIELDS: { key: OptionalRegistrationField; label: string }[] = [
+  { key: "phone", label: "Phone" },
+  { key: "roll_no", label: "Roll No" },
+  { key: "hall", label: "Hall" },
+  { key: "year", label: "Year" },
+  { key: "position", label: "Position" },
+  { key: "category", label: "Category" },
+];
 
 export default function FormEditScreen() {
   const params = useLocalSearchParams<{ eventId?: string; formId?: string }>();
@@ -77,6 +89,7 @@ export default function FormEditScreen() {
           deadline: toLocalInput(f.deadline),
           askSeva: f.ask_seva,
           askPrasad: f.ask_prasad,
+          hiddenFields: f.hidden_fields ?? [],
           questions: f.questions ?? [],
           sourceFormId: f.source_form_id,
         }}
@@ -96,6 +109,7 @@ export default function FormEditScreen() {
       deadline: "",
       askSeva: source?.ask_seva ?? true,
       askPrasad: source?.ask_prasad ?? true,
+      hiddenFields: source?.hidden_fields ?? [],
       questions: source ? cloneQuestions(source.questions ?? []) : [],
       sourceFormId: source?.id ?? null,
     });
@@ -143,6 +157,9 @@ function FormEditor({
   const [deadline, setDeadline] = useState(initial.deadline);
   const [askSeva, setAskSeva] = useState(initial.askSeva);
   const [askPrasad, setAskPrasad] = useState(initial.askPrasad);
+  const [hiddenFields, setHiddenFields] = useState<OptionalRegistrationField[]>(initial.hiddenFields);
+  const toggleField = (key: OptionalRegistrationField, include: boolean) =>
+    setHiddenFields((hidden) => (include ? hidden.filter((k) => k !== key) : [...new Set([...hidden, key])]));
   const [questions, setQuestions] = useState<FormQuestion[]>(initial.questions);
   const sourceFormId = initial.sourceFormId;
 
@@ -195,6 +212,7 @@ function FormEditor({
         deadline: parsedDeadline,
         ask_seva: askSeva,
         ask_prasad: askPrasad,
+        hidden_fields: hiddenFields,
         questions: cleaned,
       },
       {
@@ -241,9 +259,19 @@ function FormEditor({
       <Hint>After the deadline the form stops accepting responses on its own.</Hint>
 
       <Card>
-        <Text style={styles.cardTitle}>Standard fields (always asked)</Text>
-        <Text style={styles.choiceMeta}>{FIXED_REGISTRATION_FIELDS.join(" · ")}</Text>
-        <Text style={styles.choiceMeta}>Name and Email are required. Same email or roll number twice = duplicate.</Text>
+        <Text style={styles.cardTitle}>Standard fields</Text>
+        <Text style={styles.choiceMeta}>
+          Name and Email are always asked and required. Switch off any others this form doesn’t need. Same email or
+          roll number twice = duplicate.
+        </Text>
+        {OPTIONAL_FIELDS.map((field) => (
+          <SwitchRow
+            key={field.key}
+            label={field.label}
+            value={!hiddenFields.includes(field.key)}
+            onChange={(include) => toggleField(field.key, include)}
+          />
+        ))}
         <SwitchRow label="Ask prasad choice" hint="Normal prasad or phalahar (Ekadashi)" value={askPrasad} onChange={setAskPrasad} />
         <SwitchRow
           label="Ask seva sign-up"
@@ -329,13 +357,27 @@ function QuestionEditor({
       </View>
       {hasOptions ? (
         <>
-          <Input
-            value={(question.options ?? []).join("\n")}
-            onChangeText={(text) => onChange({ options: text.split("\n") })}
-            placeholder={"One option per line\nOption 1\nOption 2"}
-            multiline
-          />
-          <Hint>One option per line.</Hint>
+          <Text style={styles.optionsTitle}>Options</Text>
+          {(question.options ?? []).map((option, i, all) => (
+            <View key={i} style={styles.optionRow}>
+              <View style={styles.optionInput}>
+                <Input
+                  value={option}
+                  onChangeText={(text) => onChange({ options: all.map((o, j) => (j === i ? text : o)) })}
+                  placeholder={`Option ${i + 1}`}
+                />
+              </View>
+              <IconButton label="✕" onPress={() => onChange({ options: all.filter((_, j) => j !== i) })} />
+            </View>
+          ))}
+          <Pressable
+            onPress={() => onChange({ options: [...(question.options ?? []), ""] })}
+            style={styles.addOption}
+            accessibilityRole="button"
+            accessibilityLabel="Add an option"
+          >
+            <Text style={styles.addOptionText}>＋ Add option</Text>
+          </Pressable>
         </>
       ) : null}
       <SwitchRow label="Required" value={question.required} onChange={(required) => onChange({ required })} />
@@ -372,6 +414,11 @@ const styles = StyleSheet.create({
   },
   choiceTitle: { ...typography.cardTitle, color: colors.text },
   choiceMeta: { ...typography.caption, color: colors.neutral[600] },
+  optionsTitle: { ...typography.caption, color: colors.neutral[600], marginTop: spacing.xs },
+  optionRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  optionInput: { flex: 1 },
+  addOption: { alignSelf: "flex-start", paddingVertical: spacing.sm },
+  addOptionText: { ...typography.bodyMedium, color: colors.saffron[700] },
   question: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,

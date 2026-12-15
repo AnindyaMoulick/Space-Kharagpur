@@ -177,7 +177,7 @@ export function useFormRegistrationCounts(eventId: string | undefined) {
 
 export type FormInput = Pick<
   EventForm,
-  "event_id" | "kind" | "title" | "description" | "questions" | "status" | "deadline" | "ask_seva" | "ask_prasad"
+  "event_id" | "kind" | "title" | "description" | "questions" | "status" | "deadline" | "ask_seva" | "ask_prasad" | "hidden_fields"
 > & { source_form_id?: string | null };
 
 export function useSaveForm() {

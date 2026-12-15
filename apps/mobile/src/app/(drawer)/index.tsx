@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   formatDevoteeDisplayName,
   useCan,
+  useDarshanSchedule,
   useProfile,
 } from "@space-kharagpur/api";
 import { radii, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import {
-  DARSHAN_STATUS,
   INSPIRATIONS,
   QUICK_ACTIONS,
   SOCIAL_LINKS,
@@ -22,9 +22,10 @@ import { HomeEventsSection } from "../../components/home/HomeEventsSection";
 import { ProgramsSection } from "../../components/home/ProgramsSection";
 import { BannerCard } from "../../components/home/BannerCard";
 import { ContentCard } from "../../components/home/ContentCard";
-import { DriveDarshanCard } from "../../components/home/DriveDarshanCard";
+import { DriveDarshanCarousel } from "../../components/home/DriveDarshanCarousel";
 import { useDriveDarshan } from "../../hooks/useDriveDarshan";
 import { formatDarshanDate } from "../../utils/driveDarshan";
+import { darshanBannerText, useDarshanStatus } from "../../utils/darshanSchedule";
 import { PaisleyOrnament } from "../../components/home/PaisleyOrnament";
 import { QuickActionCircle } from "../../components/home/QuickActionCircle";
 import { SectionHeader } from "../../components/home/SectionHeader";
@@ -46,6 +47,9 @@ export default function HomeScreen() {
   const { devotee } = useProfile();
   const { canAny } = useCan();
   const darshan = useDriveDarshan();
+  const { data: schedule } = useDarshanSchedule();
+  const darshanStatus = useDarshanStatus(schedule);
+  const statusBanner = darshanBannerText(darshanStatus, (schedule?.length ?? 0) > 0);
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const homeColors = useHomeColors();
@@ -123,25 +127,23 @@ export default function HomeScreen() {
           bottom margin is off; the programs section carries 24px above and
           below, so the gaps on both sides are set in one place. */}
       <BannerCard
-        title={DARSHAN_STATUS.title}
-        pill={DARSHAN_STATUS.pill}
-        href="/darshan"
+        title={statusBanner.title}
+        pill={statusBanner.pill}
+        href="/darshan/schedule"
         gapBelow={0}
       />
       {/* "Program Information": this week's programs, "+" for admins. */}
       <ProgramsSection />
 
-      {/* 5 — Darshan: the latest day's first photo from Google Drive
-          (see hooks/useDriveDarshan.ts). Shows a placeholder until the first
-          photos exist, so the section is never blank. */}
+      {/* 5 — Darshan: all of the latest day's photos from Google Drive
+          side by side (see hooks/useDriveDarshan.ts). Shows a placeholder
+          until the first photos exist, so the section is never blank. */}
       <View style={styles.section}>
         <SectionHeader
           title={darshan.day ? `Darshan – ${formatDarshanDate(darshan.day.date)}` : "Darshan"}
           href="/darshan"
         />
-        <View style={styles.sectionInset}>
-          <DriveDarshanCard day={darshan.day} isLoading={darshan.isLoading} width={contentWidth} />
-        </View>
+        <DriveDarshanCarousel day={darshan.day} isLoading={darshan.isLoading} width={width} />
       </View>
 
       {/* 6 — Events (admin-managed; separate from the Vaishnava calendar tile). */}

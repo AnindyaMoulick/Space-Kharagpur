@@ -88,7 +88,7 @@ async function callApi<T>(path: string, params: Record<string, string>): Promise
   return body as T;
 }
 
-/** One page (up to 50) of a playlist, public videos only. */
+/** One page (up to 50) of a playlist: public and unlisted videos, never private or deleted ones. */
 export async function fetchPlaylistPage(playlistId: string, pageToken: string | null): Promise<PlaylistPage> {
   const body = await callApi<{ items?: PlaylistItem[]; nextPageToken?: string; pageInfo?: { totalResults?: number } }>(
     "playlistItems",
@@ -104,8 +104,11 @@ export async function fetchPlaylistPage(playlistId: string, pageToken: string | 
     const id = item.contentDetails?.videoId ?? item.snippet?.resourceId?.videoId;
     const title = item.snippet?.title ?? "";
     if (!id || HIDDEN_TITLES.has(title)) continue;
-    // Private, unlisted or unknown: skip.
-    if (item.status?.privacyStatus && item.status.privacyStatus !== "public") continue;
+    // Public and unlisted videos both play for anyone with the link, and the
+    // channel puts unlisted classes into its playlists on purpose (Bhakti
+    // Sastri's only class is unlisted). Private ones can't play: skip them.
+    const privacy = item.status?.privacyStatus;
+    if (privacy && privacy !== "public" && privacy !== "unlisted") continue;
     videos.push({
       id,
       title,

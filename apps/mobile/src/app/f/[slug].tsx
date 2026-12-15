@@ -10,6 +10,7 @@ import {
   type FormListSettings,
   type FormQuestion,
   type PrasadChoice,
+  type OptionalRegistrationField,
   type PublicForm,
   type SubmitFormResult,
 } from "@space-kharagpur/api";
@@ -50,6 +51,8 @@ export default function PublicFormScreen() {
 
 function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
   const isRegistration = form.kind === "registration";
+  // Standard fields the admin switched off for this form are not shown.
+  const asks = (field: OptionalRegistrationField) => !(form.hidden_fields ?? []).includes(field);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -117,12 +120,12 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
       const payload = {
         name: name.trim(),
         email: email.trim(),
-        phone: phone.trim(),
-        roll_no: rollNo.trim(),
-        hall,
-        year,
-        position,
-        category,
+        phone: asks("phone") ? phone.trim() : "",
+        roll_no: asks("roll_no") ? rollNo.trim() : "",
+        hall: asks("hall") ? hall : null,
+        year: asks("year") ? year : null,
+        position: asks("position") ? position : null,
+        category: asks("category") ? category : null,
         prasad,
         seva_type_ids: seva,
         answers: form.questions.map((q) => ({
@@ -161,40 +164,52 @@ function FormBody({ slug, form }: { slug: string; form: PublicForm }) {
                 textContentType="emailAddress"
               />
             </Field>
-            <Field label="Phone">
-              <Input value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
-            </Field>
-            <Field label="Roll number">
-              <Input value={rollNo} onChangeText={setRollNo} autoCapitalize="characters" autoCorrect={false} />
-            </Field>
-            <ChoiceField
-              label="Position"
-              options={form.positions}
-              value={position}
-              onChange={setPosition}
-              action={listEditor("positions", "Position", form.positions)}
-            />
-            <ChoiceField
-              label="Hall"
-              options={form.halls}
-              value={hall}
-              onChange={setHall}
-              action={listEditor("halls", "Hall", form.halls)}
-            />
-            <ChoiceField
-              label="Year"
-              options={form.years}
-              value={year}
-              onChange={setYear}
-              action={listEditor("years", "Year", form.years)}
-            />
-            <ChoiceField
-              label="Category"
-              options={form.categories}
-              value={category}
-              onChange={setCategory}
-              action={listEditor("categories", "Category", form.categories)}
-            />
+            {asks("phone") ? (
+              <Field label="Phone">
+                <Input value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+              </Field>
+            ) : null}
+            {asks("roll_no") ? (
+              <Field label="Roll number">
+                <Input value={rollNo} onChangeText={setRollNo} autoCapitalize="characters" autoCorrect={false} />
+              </Field>
+            ) : null}
+            {asks("position") ? (
+              <ChoiceField
+                label="Position"
+                options={form.positions}
+                value={position}
+                onChange={setPosition}
+                action={listEditor("positions", "Position", form.positions)}
+              />
+            ) : null}
+            {asks("hall") ? (
+              <ChoiceField
+                label="Hall"
+                options={form.halls}
+                value={hall}
+                onChange={setHall}
+                action={listEditor("halls", "Hall", form.halls)}
+              />
+            ) : null}
+            {asks("year") ? (
+              <ChoiceField
+                label="Year"
+                options={form.years}
+                value={year}
+                onChange={setYear}
+                action={listEditor("years", "Year", form.years)}
+              />
+            ) : null}
+            {asks("category") ? (
+              <ChoiceField
+                label="Category"
+                options={form.categories}
+                value={category}
+                onChange={setCategory}
+                action={listEditor("categories", "Category", form.categories)}
+              />
+            ) : null}
             {form.ask_prasad ? (
               <Field label="Prasad">
                 <Chips

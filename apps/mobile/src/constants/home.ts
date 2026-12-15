@@ -119,14 +119,6 @@ export interface StatusBanner {
   pill: string;
 }
 
-/**
- * "Darshan is Open Now!" banner. Static for now; the real version reads
- * today's aarti timings and works out the next open/close from the clock.
- */
-export const DARSHAN_STATUS: StatusBanner = {
-  title: "Darshan is Open Now!",
-  pill: "Next: Darshan will close at 09:30 AM",
-};
 
 export interface Panorama {
   label: string;

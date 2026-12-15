@@ -9,7 +9,7 @@ import {
   View,
   type ViewToken,
 } from "react-native";
-import { router, Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { ZoomableView } from "../../../components/homeContent/ZoomableView";
@@ -31,7 +31,10 @@ export default function DarshanScreen() {
   const { day, isLoading, isShowingSaved, isRefreshing, refetch } = useDriveDarshan();
   const { width } = useWindowDimensions();
   const [pageHeight, setPageHeight] = useState(0);
-  const [index, setIndex] = useState(0);
+  // Opened from a photo on the home screen: start on that photo.
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  const startIndex = Math.max(0, Number(start) || 0);
+  const [index, setIndex] = useState(startIndex);
 
   // Stable for the list's lifetime: FlatList refuses a changing handler.
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
@@ -74,6 +77,7 @@ export default function DarshanScreen() {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           keyExtractor={(item) => item.id}
+          initialScrollIndex={Math.min(startIndex, photos.length - 1)}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}

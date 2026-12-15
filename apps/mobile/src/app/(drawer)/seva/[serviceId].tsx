@@ -26,7 +26,7 @@ import { CommentRow } from "../../../components/CommentRow";
 import { buildCommentThread } from "../../../components/commentThread";
 import { usePullToRefresh } from "../../../hooks/usePullToRefresh";
 
-type ApplyState = "admin" | "closed" | "apply-confirm" | "apply-request" | "apply-pending" | "already-applied";
+type ApplyState = "admin" | "closed" | "apply-confirm" | "apply-request" | "apply-pending" | "rejected" | "already-applied";
 
 export default function ServiceDetailScreen() {
   const refreshControl = usePullToRefresh();
@@ -63,6 +63,8 @@ export default function ServiceDetailScreen() {
     applyState = isFull ? "apply-request" : "apply-confirm";
   } else if (myRow.status === "pending") {
     applyState = "apply-pending";
+  } else if (myRow.status === "rejected") {
+    applyState = "rejected";
   } else {
     applyState = "already-applied";
   }
@@ -231,6 +233,14 @@ function ApplyControl({
         <View style={[styles.statusBadge, { backgroundColor: colors.gold[100] }]}>
           <Text style={[styles.statusBadgeText, { color: colors.gold[700] }]}>
             Application pending admin approval
+          </Text>
+        </View>
+      );
+    case "rejected":
+      return (
+        <View style={[styles.statusBadge, { backgroundColor: colors.neutral[200] }]}>
+          <Text style={[styles.statusBadgeText, { color: colors.semantic.danger }]}>
+            Your application for this seva was not approved
           </Text>
         </View>
       );

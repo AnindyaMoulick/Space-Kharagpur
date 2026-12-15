@@ -520,6 +520,8 @@ export type QuestionType =
   | "date"
   | "rating";
 export type PrasadChoice = "normal" | "phalahar";
+/** Standard registration fields an admin may leave out of a form. */
+export type OptionalRegistrationField = "phone" | "roll_no" | "hall" | "year" | "position" | "category";
 export type RegistrationStatus = "valid" | "duplicate";
 export type CheckInType = "event" | "prasad";
 export type EventVolunteerStatus = "pending" | "approved" | "assigned";
@@ -562,6 +564,8 @@ export type EventForm = {
   deadline: string | null;
   ask_seva: boolean;
   ask_prasad: boolean;
+  /** Standard fields this form leaves out (Name and Email are always asked). */
+  hidden_fields: OptionalRegistrationField[];
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -627,6 +631,8 @@ export type PublicForm = {
   questions: FormQuestion[];
   ask_seva: boolean;
   ask_prasad: boolean;
+  /** Missing on forms served before the column existed. */
+  hidden_fields?: OptionalRegistrationField[];
   deadline: string | null;
   accepting: boolean;
   event: { name: string; venue: string | null; starts_at: string; ends_at: string } | null;

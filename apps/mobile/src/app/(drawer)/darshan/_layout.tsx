@@ -49,6 +49,7 @@ export default function DarshanLayout() {
           hooks/useDriveDarshan.ts). The old in-app archive, favorites and
           upload screens are no longer linked from anywhere; they stay
           registered so an old link still opens rather than crashing. */}
+      <Stack.Screen name="schedule" options={{ title: "Darshan Schedule" }} />
       <Stack.Screen name="archive" options={{ title: "Archive" }} />
       <Stack.Screen name="favorites" options={{ title: "Favorites" }} />
       <Stack.Screen name="upload" options={{ title: "Add Darshan" }} />
