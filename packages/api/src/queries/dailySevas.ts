@@ -22,7 +22,28 @@ export const dailySevaKeys = {
   myBookings: ["daily_sevas", "my_bookings"] as const,
 };
 
+/**
+ * Throttle the client-side cleanup trigger to at most once every 6 hours per
+ * app session. The DB also cleans up on insert and via pg_cron when enabled;
+ * this guarantees backdated daily sevas & bookings are deleted even during
+ * quiet periods.
+ */
+const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let lastDailySevaCleanupAt = 0;
+
+async function triggerPastDailySevaCleanupIfDue(): Promise<void> {
+  const now = Date.now();
+  if (now - lastDailySevaCleanupAt < CLEANUP_INTERVAL_MS) return;
+  lastDailySevaCleanupAt = now;
+  try {
+    await supabase.rpc("cleanup_past_daily_sevas");
+  } catch {
+    // Best-effort: older live DBs before the migration still load daily sevas cleanly.
+  }
+}
+
 export async function fetchSevasForDate(date: string): Promise<ScheduledSeva[]> {
+  await triggerPastDailySevaCleanupIfDue();
   const { data, error } = await supabase.rpc("daily_sevas_for_date", { p_date: date });
   if (error) throw error;
   return data ?? [];
@@ -37,6 +58,7 @@ export function useSevasForDate(date: string | undefined) {
 }
 
 export async function fetchMyBookings(): Promise<BookedSeva[]> {
+  await triggerPastDailySevaCleanupIfDue();
   const { data, error } = await supabase.rpc("my_daily_seva_bookings", {});
   if (error) throw error;
   return data ?? [];

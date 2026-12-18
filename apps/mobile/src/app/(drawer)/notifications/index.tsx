@@ -20,7 +20,7 @@ export default function NotificationsScreen() {
     return (
       <View style={styles.centered}>
         <Text style={[typography.body, { color: colors.semantic.danger }]}>
-          Couldn't load notifications.
+          Couldn&apos;t load notifications.
         </Text>
       </View>
     );
@@ -33,6 +33,11 @@ export default function NotificationsScreen() {
       contentContainerStyle={styles.listContent}
       data={notifications}
       keyExtractor={(item) => item.id}
+      ListHeaderComponent={
+        <Text style={styles.retentionNote}>
+          Notices older than 1 month are automatically removed.
+        </Text>
+      }
       ListEmptyComponent={
         <View style={styles.centered}>
           <Text style={typography.body}>No announcements yet.</Text>
@@ -90,6 +95,12 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.huge,
+  },
+  retentionNote: {
+    ...typography.caption,
+    color: colors.neutral[500],
+    textAlign: "center",
+    marginBottom: spacing.xs,
   },
   card: {
     backgroundColor: colors.neutral[0],

@@ -49,4 +49,12 @@ union all select 'id-proofs bucket removed', not exists (
 union all select 'darshan_albums table', to_regclass('public.darshan_albums') is not null
 union all select 'darshan_daily_links table', to_regclass('public.darshan_daily_links') is not null
 union all select 'darshan_likes table', to_regclass('public.darshan_likes') is not null
-union all select 'darshan_like_counts()', to_regprocedure('darshan_like_counts(text[])') is not null;
+union all select 'darshan_like_counts()', to_regprocedure('darshan_like_counts(text[])') is not null
+-- 2026-12-28-notices-auto-cleanup.sql
+union all select 'cleanup_old_notifications()', to_regprocedure('cleanup_old_notifications()') is not null
+union all select 'notifications_auto_cleanup trigger', exists (
+  select 1 from pg_trigger where tgname = 'notifications_auto_cleanup')
+-- 2026-12-29-daily-seva-auto-cleanup.sql
+union all select 'cleanup_past_daily_sevas()', to_regprocedure('cleanup_past_daily_sevas()') is not null
+union all select 'daily_sevas_auto_cleanup trigger', exists (
+  select 1 from pg_trigger where tgname = 'daily_sevas_auto_cleanup');

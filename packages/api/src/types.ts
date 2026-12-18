@@ -950,6 +950,14 @@ export interface Database {
         Args: { file_ids: string[] };
         Returns: { drive_file_id: string; likes_count: number }[];
       };
+      cleanup_old_notifications: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
+      cleanup_past_daily_sevas: {
+        Args: Record<string, never>;
+        Returns: number;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

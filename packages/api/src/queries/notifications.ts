@@ -7,7 +7,27 @@ export const notificationsKeys = {
   detail: (id: string) => ["notifications", id] as const,
 };
 
+/**
+ * Throttle the client-side cleanup trigger to at most once every 6 hours per
+ * app session. The DB also cleans up on insert and via pg_cron when enabled;
+ * this guarantees expired notices are deleted even during quiet periods.
+ */
+const CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
+let lastCleanupAt = 0;
+
+async function triggerOldNoticesCleanupIfDue(): Promise<void> {
+  const now = Date.now();
+  if (now - lastCleanupAt < CLEANUP_INTERVAL_MS) return;
+  lastCleanupAt = now;
+  try {
+    await supabase.rpc("cleanup_old_notifications");
+  } catch {
+    // Best-effort: older live DBs before the migration still load notices cleanly.
+  }
+}
+
 export async function fetchNotifications(): Promise<Notification[]> {
+  await triggerOldNoticesCleanupIfDue();
   const { data, error } = await supabase
     .from("notifications")
     .select("*")

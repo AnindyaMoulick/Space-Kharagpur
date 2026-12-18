@@ -71,3 +71,19 @@ select cron.schedule(
 
 -- To stop/replace the schedule later:
 --   select cron.unschedule('send-due-service-reminders');
+
+-- Daily cleanup of notices older than 1 month (runs at 22:00 UTC / 03:30 IST).
+-- Requires `cleanup_old_notifications()` from 2026-12-28-notices-auto-cleanup.sql.
+select cron.schedule(
+  'cleanup-old-notifications',
+  '0 22 * * *',
+  $$select public.cleanup_old_notifications()$$
+);
+
+-- Daily cleanup of backdated Daily Seva slots & bookings (runs at 18:35 UTC / 00:05 IST).
+-- Requires `cleanup_past_daily_sevas()` from 2026-12-29-daily-seva-auto-cleanup.sql.
+select cron.schedule(
+  'cleanup-past-daily-sevas',
+  '35 18 * * *',
+  $$select public.cleanup_past_daily_sevas()$$
+);

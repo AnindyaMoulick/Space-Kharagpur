@@ -2908,3 +2908,90 @@ drop policy if exists darshan_likes_not_removed on darshan_likes;
 create policy darshan_likes_not_removed on darshan_likes
   as restrictive for all to authenticated
   using (not (select is_removed())) with check (not (select is_removed()));
+
+
+-- ===========================================================================
+-- Notices: automatic 1-month retention cleanup (2026-12-28-notices-auto-cleanup.sql)
+-- ===========================================================================
+
+create index if not exists notifications_created_at_idx
+  on notifications (created_at);
+
+create or replace function cleanup_old_notifications()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  deleted_count integer;
+begin
+  delete from notifications
+  where created_at < now() - interval '1 month'
+    and coalesce(send_at, created_at) < now() - interval '1 month';
+
+  get diagnostics deleted_count = row_count;
+  return deleted_count;
+end;
+$$;
+
+grant execute on function cleanup_old_notifications() to authenticated;
+
+create or replace function trigger_cleanup_old_notifications()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.cleanup_old_notifications();
+  return null;
+end;
+$$;
+
+drop trigger if exists notifications_auto_cleanup on notifications;
+create trigger notifications_auto_cleanup
+  after insert on notifications
+  for each statement execute function trigger_cleanup_old_notifications();
+
+
+-- ===========================================================================
+-- Daily Seva: automatic cleanup of backdated slots & bookings
+-- (2026-12-29-daily-seva-auto-cleanup.sql)
+-- ===========================================================================
+
+create or replace function cleanup_past_daily_sevas()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  deleted_count integer;
+begin
+  delete from daily_sevas
+  where seva_date < (now() at time zone 'Asia/Kolkata')::date;
+
+  get diagnostics deleted_count = row_count;
+  return deleted_count;
+end;
+$$;
+
+grant execute on function cleanup_past_daily_sevas() to authenticated;
+
+create or replace function trigger_cleanup_past_daily_sevas()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.cleanup_past_daily_sevas();
+  return null;
+end;
+$$;
+
+drop trigger if exists daily_sevas_auto_cleanup on daily_sevas;
+create trigger daily_sevas_auto_cleanup
+  after insert on daily_sevas
+  for each statement execute function trigger_cleanup_past_daily_sevas();

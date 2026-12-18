@@ -135,11 +135,10 @@ export type RibbonDay = {
 };
 
 /**
- * The date ribbon's days: a couple of days back so yesterday's schedule is
- * still reachable, then two weeks forward. Today sits third so it reads as
- * the middle of a week, not the left edge.
+ * The date ribbon's days: starts at today and moves two weeks forward (no
+ * backdated days — past daily sevas are automatically purged from Supabase).
  */
-export function buildDateRibbon(daysBefore = 2, daysAfter = 13): RibbonDay[] {
+export function buildDateRibbon(daysBefore = 0, daysAfter = 13): RibbonDay[] {
   const today = new Date();
   const todayKey = toDateKey(today);
   const days: RibbonDay[] = [];
