@@ -1,33 +1,20 @@
-import { FlatList, StyleSheet, View, useWindowDimensions, type ListRenderItem } from "react-native";
+import { FlatList, StyleSheet, View, type ListRenderItem } from "react-native";
 import type { Href } from "expo-router";
 import { spacing } from "@space-kharagpur/ui";
+import { useHomeWidth } from "../../constants/homeTheme";
 import { SectionHeader } from "./SectionHeader";
 
-/** Screen-edge padding, and the gap between cards in a shelf. */
 export const SHELF_EDGE = spacing.lg;
 export const SHELF_GAP = spacing.md;
 
-/**
- * How much of the following card stays visible at the right edge. Roughly
- * 15% of the viewport: enough that the row reads as "there's more, swipe",
- * without the next card looking like a broken layout.
- */
-const PEEK_RATIO = 0.15;
+const PEEK_RATIO = 0.14;
 
-/** The card width a shelf gives each item, given the screen width. */
+/** The card width a shelf gives each item, clamped cleanly on wide web screens. */
 export function useShelfCardWidth(): number {
-  const { width } = useWindowDimensions();
-  return width - SHELF_EDGE * 2 - width * PEEK_RATIO;
+  const width = useHomeWidth();
+  return Math.round(width - SHELF_EDGE * 2 - width * PEEK_RATIO);
 }
 
-/**
- * A titled, horizontally scrolling row of cards — the unit the home screen
- * is built out of.
- *
- * Snapping is on `cardWidth + gap`, so a swipe always lands with a card
- * flush against the left edge and the next one peeking at the right, rather
- * than stopping wherever the finger let go.
- */
 export function Shelf<ItemT>({
   title,
   href,
@@ -43,7 +30,6 @@ export function Shelf<ItemT>({
   data: readonly ItemT[];
   renderItem: ListRenderItem<ItemT>;
   keyExtractor: (item: ItemT, index: number) => string;
-  /** Defaults to the standard peeking width; pass to override (e.g. taller portrait cards). */
   cardWidth?: number;
 }) {
   const defaultWidth = useShelfCardWidth();

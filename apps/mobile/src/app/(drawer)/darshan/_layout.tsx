@@ -1,11 +1,9 @@
 import { Link, Stack } from "expo-router";
 import { Pressable, Text } from "react-native";
-import { DrawerToggleButton } from "expo-router/drawer";
 import { colors, spacing, typography } from "@space-kharagpur/ui";
 import { useStackTheme } from "../../../theme/ThemeProvider";
 
-// Top-right shortcut back to the home dashboard — same pattern as
-// classes/_layout.tsx and (drawer)/_layout.tsx's HomeButton.
+// Top-right shortcut back to the home dashboard — used by the Schedule and admin editor screens.
 function HomeButton() {
   return (
     <Link href="/" asChild>
@@ -28,9 +26,9 @@ function HomeButton() {
   );
 }
 
-// Wrapping darshan/ in its own Stack keeps archive/[id]/favorites/upload as
-// child pushes within "Darshan" instead of leaking out as top-level drawer
-// items — same reason classes/ and seva/ have this.
+// Wrapping darshan/ in its own Stack keeps favorites, album/[albumId], upload,
+// album-edit, and schedule as child routes within "Darshan" instead of leaking
+// out as top-level drawer items.
 export default function DarshanLayout() {
   const stackTheme = useStackTheme();
   return (
@@ -41,11 +39,13 @@ export default function DarshanLayout() {
         ...stackTheme,
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{ title: "Darshan", headerLeft: () => <DrawerToggleButton tintColor={colors.text} /> }}
-      />
-      {/* Darshan photos come from the public Google Drive folder (see hooks/useDriveDarshan.ts). */}
+      {/* Main Deity Darshan, Favorites, and Album screens draw their own
+          cream/peach top bar with Back, Favorites heart, and Profile icons. */}
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="favorites" options={{ headerShown: false }} />
+      <Stack.Screen name="album/[albumId]" options={{ headerShown: false }} />
+      <Stack.Screen name="upload" options={{ title: "Daily Drive Link" }} />
+      <Stack.Screen name="album-edit" options={{ title: "Festival Album" }} />
       <Stack.Screen name="schedule" options={{ title: "Darshan Schedule" }} />
     </Stack>
   );

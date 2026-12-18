@@ -1,33 +1,75 @@
-import { useEffect, useState } from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useState } from "react";
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "../../components/keyboard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
-import { signOut, uploadAvatar, useProfile, useUpdateDevotee, type DevoteeGender } from "@space-kharagpur/api";
+import {
+  formatAadhaarNumber,
+  isValidAadhaarNumber,
+  normalizeAadhaarNumber,
+  signOut,
+  uploadAvatar,
+  useDevoteeIdProof,
+  useProfile,
+  useSaveDevoteeIdProof,
+  useUpdateDevotee,
+  type DevoteeGender,
+} from "@space-kharagpur/api";
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
+import { DateField } from "../../components/homeContent/formParts";
+import { ageFromDateOfBirth } from "../../utils/dateTime";
+import { compressAvatarToWebp } from "../../utils/imageUpload";
+
+function notify(title: string, message: string) {
+  if (Platform.OS === "web") window.alert(`${title}\n\n${message}`);
+  else Alert.alert(title, message);
+}
+
+function isValidPhoneNumber(value: string): boolean {
+  if (!/^[+\d\s()-]{7,20}$/.test(value)) return false;
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+}
 
 export default function ProfileScreen() {
   const { devotee, isAdmin, isLoading } = useProfile();
   const updateDevotee = useUpdateDevotee();
+  const idProofQuery = useDevoteeIdProof(devotee?.id);
+  const saveIdProof = useSaveDevoteeIdProof();
+
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
-  const [name, setName] = useState("");
-  const [age, setAge] = useState("");
-  const [gender, setGender] = useState<DevoteeGender | null>(null);
+  const [name, setName] = useState(devotee?.name ?? "");
+  const [mobile, setMobile] = useState(devotee?.mobile ?? "");
+  const [gender, setGender] = useState<DevoteeGender | null>(devotee?.gender ?? null);
+  // Optional; the Yatra lists and reports read them.
+  const [dateOfBirth, setDateOfBirth] = useState<string | null>(devotee?.date_of_birth ?? null);
+  const [spiritualGuide, setSpiritualGuide] = useState(devotee?.spiritual_guide ?? "");
+  const [aadhaar, setAadhaar] = useState("");
 
-  useEffect(() => {
-    if (devotee) {
-      setName(devotee.name);
-      setAge(devotee.age != null ? String(devotee.age) : "");
-      setGender(devotee.gender);
-    }
-  }, [devotee]);
+  // Sync form fields when the server row loads or changes after a save.
+  const [syncedDevotee, setSyncedDevotee] = useState(devotee);
+  if (devotee && devotee !== syncedDevotee) {
+    setSyncedDevotee(devotee);
+    setName(devotee.name);
+    setMobile(devotee.mobile ?? "");
+    setGender(devotee.gender);
+    setDateOfBirth(devotee.date_of_birth ?? null);
+    setSpiritualGuide(devotee.spiritual_guide ?? "");
+  }
+
+  const savedAadhaar = idProofQuery.data?.aadhaar_number ?? null;
+  const [syncedIdProof, setSyncedIdProof] = useState<string | null | undefined>(undefined);
+  if (idProofQuery.isSuccess && savedAadhaar !== syncedIdProof) {
+    setSyncedIdProof(savedAadhaar);
+    setAadhaar(formatAadhaarNumber(savedAadhaar));
+  }
 
   const handleSignOut = async () => {
     try {
       await signOut();
     } catch (error) {
-      Alert.alert("Couldn't sign out", error instanceof Error ? error.message : "Please try again.");
+      notify("Couldn't sign out", error instanceof Error ? error.message : "Please try again.");
     }
   };
 
@@ -35,7 +77,7 @@ export default function ProfileScreen() {
     if (!devotee) return;
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert("Permission needed", "Allow photo library access to set a profile picture.");
+      notify("Permission needed", "Allow photo library access to set a profile picture.");
       return;
     }
 
@@ -43,16 +85,19 @@ export default function ProfileScreen() {
       mediaTypes: ["images"],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.7,
+      quality: 1,
     });
     if (result.canceled || !result.assets[0]) return;
 
     setIsUploadingAvatar(true);
     try {
       const asset = result.assets[0];
-      const response = await fetch(asset.uri);
-      const blob = await response.blob();
-      const url = await uploadAvatar(devotee.id, blob, asset.mimeType ?? "image/jpeg");
+      const compressed = await compressAvatarToWebp({
+        uri: asset.uri,
+        width: asset.width,
+        height: asset.height,
+      });
+      const url = await uploadAvatar(devotee.id, compressed.data, compressed.contentType);
       // mutateAsync (not mutate) so a failed devotees update — e.g. the
       // upload succeeding but the row write being rejected — actually
       // throws into this catch instead of failing silently, and so
@@ -60,28 +105,10 @@ export default function ProfileScreen() {
       // just uploaded.
       await updateDevotee.mutateAsync({ id: devotee.id, avatar_url: url });
     } catch (error) {
-      Alert.alert("Couldn't update photo", error instanceof Error ? error.message : "Please try again.");
+      notify("Couldn't update photo", error instanceof Error ? error.message : "Please try again.");
     } finally {
       setIsUploadingAvatar(false);
     }
-  };
-
-  const handleSave = () => {
-    if (!devotee || !name.trim() || !gender) return;
-    const parsedAge = age.trim() ? Number.parseInt(age, 10) : null;
-    if (age.trim() && (Number.isNaN(parsedAge) || (parsedAge ?? 0) <= 0)) {
-      Alert.alert("Invalid age", "Age must be a positive number, or left blank.");
-      return;
-    }
-    updateDevotee.mutate(
-      { id: devotee.id, name: name.trim(), gender, age: parsedAge },
-      {
-        onSuccess: () => Alert.alert("Saved", "Your profile has been updated."),
-        onError: (error) => {
-          Alert.alert("Couldn't save", error instanceof Error ? error.message : "Please try again.");
-        },
-      },
-    );
   };
 
   if (isLoading || !devotee) {
@@ -92,10 +119,66 @@ export default function ProfileScreen() {
     );
   }
 
-  const hasChanges =
-    name.trim() !== devotee.name ||
-    (age.trim() ? Number.parseInt(age, 10) : null) !== devotee.age ||
-    gender !== devotee.gender;
+  const trimmedName = name.trim();
+  const trimmedMobile = mobile.trim();
+  const trimmedGuide = spiritualGuide.trim();
+  const normalizedAadhaar = normalizeAadhaarNumber(aadhaar);
+
+  const profileChanged =
+    trimmedName !== devotee.name ||
+    (trimmedMobile || null) !== (devotee.mobile ?? null) ||
+    gender !== devotee.gender ||
+    dateOfBirth !== (devotee.date_of_birth ?? null) ||
+    (trimmedGuide || null) !== (devotee.spiritual_guide ?? null);
+
+  const aadhaarChanged = idProofQuery.isSuccess && (normalizedAadhaar || null) !== savedAadhaar;
+  const hasChanges = profileChanged || aadhaarChanged;
+
+  const isSaving = updateDevotee.isPending || saveIdProof.isPending;
+  const computedAge = ageFromDateOfBirth(dateOfBirth);
+
+  const handleSave = async () => {
+    if (!trimmedName || !gender || !hasChanges || isSaving) return;
+
+    if (trimmedMobile && !isValidPhoneNumber(trimmedMobile)) {
+      notify("Invalid phone number", "Enter a valid phone number (7–15 digits), or leave it blank.");
+      return;
+    }
+
+    if (normalizedAadhaar && !isValidAadhaarNumber(normalizedAadhaar)) {
+      notify("Invalid Aadhaar number", "Enter a valid 12-digit Aadhaar card number, or leave it blank.");
+      return;
+    }
+
+    try {
+      if (profileChanged) {
+        await updateDevotee.mutateAsync({
+          id: devotee.id,
+          name: trimmedName,
+          mobile: trimmedMobile || null,
+          gender,
+          date_of_birth: dateOfBirth,
+          spiritual_guide: trimmedGuide || null,
+        });
+      }
+      if (aadhaarChanged) {
+        await saveIdProof.mutateAsync({
+          devoteeId: devotee.id,
+          aadhaarNumber: normalizedAadhaar || null,
+        });
+      }
+
+      notify("Saved", "Your profile has been updated.");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : typeof error === "object" && error && "message" in error
+            ? String((error as { message: unknown }).message)
+            : "Please try again.";
+      notify("Couldn't save", message);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
@@ -128,15 +211,44 @@ export default function ProfileScreen() {
           placeholderTextColor={colors.neutral[400]}
         />
 
-        <Text style={styles.label}>Age</Text>
+        <Text style={styles.label}>Phone Number</Text>
         <TextInput
           style={styles.input}
-          value={age}
-          onChangeText={setAge}
+          value={mobile}
+          onChangeText={setMobile}
+          placeholder="Optional (e.g. +91 98765 43210)"
+          placeholderTextColor={colors.neutral[400]}
+          keyboardType="phone-pad"
+          textContentType="telephoneNumber"
+          autoComplete="tel"
+        />
+
+        <Text style={styles.label}>Date of Birth</Text>
+        <DateField value={dateOfBirth} onChange={setDateOfBirth} placeholder="Optional" clearable yearJump />
+        {computedAge != null ? <Text style={styles.fieldHint}>Age: {computedAge} years</Text> : null}
+
+        <Text style={styles.label}>Spiritual Guide</Text>
+        <TextInput
+          style={styles.input}
+          value={spiritualGuide}
+          onChangeText={setSpiritualGuide}
           placeholder="Optional"
           placeholderTextColor={colors.neutral[400]}
-          keyboardType="number-pad"
         />
+
+        <Text style={styles.label}>Aadhaar Card Number</Text>
+        <TextInput
+          style={styles.input}
+          value={aadhaar}
+          onChangeText={(text) => setAadhaar(formatAadhaarNumber(text.replace(/\D/g, "").slice(0, 12)))}
+          placeholder="Optional (12 digits, e.g. 1234 5678 9012)"
+          placeholderTextColor={colors.neutral[400]}
+          keyboardType="number-pad"
+          maxLength={14}
+        />
+        <Text style={styles.fieldHint}>
+          Private — visible only to you and Yatra organisers for train &amp; room booking.
+        </Text>
 
         <Text style={styles.label}>Gender</Text>
         <View style={styles.segmented}>
@@ -161,21 +273,20 @@ export default function ProfileScreen() {
         <Pressable
           style={({ pressed }) => [
             styles.saveButton,
-            (pressed || !hasChanges || !name.trim() || !gender) && styles.saveButtonDisabled,
+            (pressed || !hasChanges || !trimmedName || !gender || isSaving) && styles.saveButtonDisabled,
           ]}
           onPress={handleSave}
-          disabled={!hasChanges || !name.trim() || !gender || updateDevotee.isPending}
+          disabled={!hasChanges || !trimmedName || !gender || isSaving}
         >
-          <Text style={styles.saveButtonText}>{updateDevotee.isPending ? "Saving…" : "Save changes"}</Text>
+          <Text style={styles.saveButtonText}>{isSaving ? "Saving…" : "Save changes"}</Text>
         </Pressable>
 
         <View style={styles.divider} />
 
         <InfoRow label="Email" value={devotee.email} />
         <Text style={styles.emailHint}>
-          To change your email, sign up with the new address separately — it's a different login.
+          To change your email, sign up with the new address separately — it&apos;s a different login.
         </Text>
-        {devotee.mobile ? <InfoRow label="Mobile" value={devotee.mobile} /> : null}
         {devotee.appsheet_id ? <InfoRow label="AppSheet ID" value={devotee.appsheet_id} /> : null}
 
         <Pressable
@@ -253,6 +364,10 @@ const styles = StyleSheet.create({
     color: colors.neutral[600],
     marginTop: spacing.lg,
     marginBottom: spacing.xs,
+  },
+  fieldHint: {
+    ...typography.caption,
+    color: colors.neutral[500],
   },
   input: {
     ...typography.body,

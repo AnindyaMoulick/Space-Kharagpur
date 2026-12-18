@@ -19,3 +19,4 @@ google-credentials*.json
 .DS_Store
 npm-debug.log*
 pnpm-debug.log*
+supabase/.temp/

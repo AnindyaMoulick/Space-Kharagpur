@@ -152,7 +152,8 @@ export function useProfile() {
 }
 
 /**
- * Profile-edit writes: name/gender/age/avatar on the caller's own row.
+ * Profile-edit writes: name/mobile/gender/date of birth/spiritual guide/avatar
+ * on the caller's own row.
  * Email is deliberately not editable here — changing it is really "a
  * different login" (a new auth identity), not a profile field.
  */
@@ -160,7 +161,9 @@ export function useUpdateDevotee() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (
-      input: { id: string } & Partial<Pick<Devotee, "name" | "gender" | "age" | "avatar_url" | "theme">>,
+      input: { id: string } & Partial<
+        Pick<Devotee, "name" | "mobile" | "gender" | "date_of_birth" | "spiritual_guide" | "avatar_url" | "theme">
+      >,
     ) => {
       const { id, ...changes } = input;
       const { data, error } = await supabase
@@ -181,16 +184,27 @@ export function useUpdateDevotee() {
 
 /**
  * Uploads an avatar image to the `avatars` storage bucket at
- * "{devoteeId}/avatar.jpg" (fixed filename — always overwrites the
- * previous one) and returns its public URL. Caller still needs to save
- * that URL onto the devotees row via useUpdateDevotee.
+ * "{devoteeId}/avatar.webp" (or ".jpg" for legacy callers — fixed filename
+ * always overwrites the previous one) and returns its public URL. Caller still
+ * needs to save that URL onto the devotees row via useUpdateDevotee.
  */
-export async function uploadAvatar(devoteeId: string, file: Blob, contentType: string): Promise<string> {
-  const path = `${devoteeId}/avatar.jpg`;
+export async function uploadAvatar(
+  devoteeId: string,
+  file: Blob | ArrayBuffer,
+  contentType: string,
+): Promise<string> {
+  const isWebp = contentType === "image/webp";
+  const path = `${devoteeId}/avatar.${isWebp ? "webp" : "jpg"}`;
   const { error: uploadError } = await supabase.storage
     .from("avatars")
-    .upload(path, file, { upsert: true, contentType });
+    .upload(path, file, { upsert: true, contentType, cacheControl: "31536000" });
   if (uploadError) throw uploadError;
+
+  // Clean up any legacy avatar.jpg when upgrading a devotee to WebP so old
+  // larger files don't linger in Storage.
+  if (isWebp) {
+    await supabase.storage.from("avatars").remove([`${devoteeId}/avatar.jpg`]).catch(() => undefined);
+  }
 
   const { data } = supabase.storage.from("avatars").getPublicUrl(path);
   // Bust any CDN/browser cache for the fixed filename so the new image

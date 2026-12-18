@@ -14,13 +14,8 @@ import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 
 /**
- * The standard white card: radius 16, no border, one soft shadow, 16 of
- * padding. Everything on the home screen that isn't a banner or the darshan
- * hero is one of these.
- *
- * Composition over props: `image` and the text slots cover the common
- * shapes (event card, inspiration card), and anything more particular goes
- * in as `children` instead of growing another prop.
+ * Elevated editorial temple card with full-bleed framed media, gold-tinted
+ * metadata pill, Cormorant/Inter typography hierarchy, and generous padding.
  */
 export function ContentCard({
   image,
@@ -32,20 +27,15 @@ export function ContentCard({
   href,
   onPress,
   width,
-  imageHeight = 150,
+  imageHeight = 160,
   style,
   children,
 }: {
-  /** Either a bundled `require(...)` asset or `{ uri }` for a remote one. */
   image?: ImageSourcePropType;
   title?: string;
-  /** One-liner under the title — sans, warm brown. */
   subtitle?: string;
-  /** Long copy. Same warm brown, generous line height. */
   body?: string;
-  /** Italic metadata line (speaker names, dates). */
   meta?: string;
-  /** Right-aligned action line, e.g. "See Event →". */
   footer?: string;
   href?: Href;
   onPress?: () => void;
@@ -57,18 +47,26 @@ export function ContentCard({
   const styles = useHomeStyles(makeStyles);
   const content = (
     <View style={[styles.card, width !== undefined && { width }, style]}>
-      {image ? <Image source={image} style={[styles.image, { height: imageHeight }]} /> : null}
-      {title ? <Text style={styles.title}>{title}</Text> : null}
-      {meta ? <Text style={styles.meta}>{meta}</Text> : null}
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      {body ? <Text style={styles.body}>{body}</Text> : null}
-      {children}
-      {footer ? <Text style={styles.footer}>{footer}</Text> : null}
+      {image ? (
+        <View style={styles.imageWrap}>
+          <Image source={image} style={[styles.image, { height: imageHeight }]} resizeMode="cover" />
+        </View>
+      ) : null}
+      <View style={styles.bodyWrap}>
+        {meta ? (
+          <View style={styles.metaPill}>
+            <Text style={styles.meta}>{meta}</Text>
+          </View>
+        ) : null}
+        {title ? <Text style={styles.title}>{title}</Text> : null}
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {body ? <Text style={styles.body}>{body}</Text> : null}
+        {children}
+        {footer ? <Text style={styles.footer}>{footer}</Text> : null}
+      </View>
     </View>
   );
 
-  // router.push rather than <Link asChild>: Link's Slot drops a style
-  // *function* from its child, which silently loses the pressed state.
   const handlePress = href ? () => router.push(href) : onPress;
   if (handlePress) {
     return (
@@ -82,45 +80,63 @@ export function ContentCard({
 
 const makeStyles = (homeColors: HomeColors) =>
   StyleSheet.create({
-  card: {
-    backgroundColor: homeColors.surface,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.xs,
-    borderWidth: 1,
-    borderColor: homeColors.border,
-    ...shadows.card,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  image: {
-    width: "100%",
-    borderRadius: radii.md,
-    backgroundColor: homeColors.surfaceIce,
-    marginBottom: spacing.sm,
-  },
-  title: {
-    ...typography.cardTitle,
-    color: homeColors.heading,
-  },
-  meta: {
-    ...typography.meta,
-    color: homeColors.body,
-  },
-  subtitle: {
-    ...typography.body,
-    color: homeColors.body,
-  },
-  body: {
-    ...typography.body,
-    color: homeColors.body,
-  },
-  footer: {
-    ...typography.label,
-    fontSize: 13,
-    color: homeColors.accent,
-    alignSelf: "flex-end",
-    marginTop: spacing.sm,
-  },
-});
+    card: {
+      backgroundColor: homeColors.surface,
+      borderRadius: radii.xl - 4,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: homeColors.border,
+      ...shadows.card,
+    },
+    pressed: {
+      opacity: 0.88,
+    },
+    imageWrap: {
+      backgroundColor: homeColors.surfaceIce,
+      borderBottomWidth: 1,
+      borderBottomColor: homeColors.border,
+    },
+    image: {
+      width: "100%",
+    },
+    bodyWrap: {
+      padding: spacing.lg,
+      gap: spacing.xs + 2,
+    },
+    metaPill: {
+      alignSelf: "flex-start",
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: radii.full,
+      backgroundColor: homeColors.goldSoft,
+      marginBottom: 2,
+    },
+    meta: {
+      ...typography.label,
+      fontSize: 11,
+      color: homeColors.gold,
+    },
+    title: {
+      ...typography.bannerTitle,
+      fontSize: 21,
+      lineHeight: 27,
+      color: homeColors.heading,
+    },
+    subtitle: {
+      ...typography.body,
+      color: homeColors.body,
+    },
+    body: {
+      ...typography.body,
+      fontSize: 14,
+      lineHeight: 22,
+      color: homeColors.body,
+    },
+    footer: {
+      ...typography.label,
+      fontSize: 13,
+      color: homeColors.accent,
+      alignSelf: "flex-end",
+      marginTop: spacing.sm,
+    },
+  });

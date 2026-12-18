@@ -11,16 +11,18 @@ import {
 import { colors, radii, spacing, typography } from "@space-kharagpur/ui";
 import { ManageDevoteeModal } from "../../components/devotees/ManageDevoteeModal";
 import { usePullToRefresh } from "../../hooks/usePullToRefresh";
+import { ageFromDateOfBirth } from "../../utils/dateTime";
 
-// Non-admin: name and photo only. Admin: full directory detail (age,
-// gender, email) alongside them. This is a UI-only gate — the
+// Non-admin: name and photo only. Admin: full directory detail (age from DOB,
+// gender, email, phone) alongside them. This is a UI-only gate — the
 // devotees_select RLS policy already lets any authenticated devotee read
 // every column of every row (see supabase/schema.sql), so nothing here is
 // actually hiding data from the network, just from the screen.
 function devoteeDetailLine(item: Devotee): string | null {
   const gender = item.gender === "male" ? "Prabhu" : item.gender === "female" ? "Mataji" : null;
-  const age = item.age != null ? `${item.age} yrs` : null;
-  const parts = [gender, age].filter((part): part is string => Boolean(part));
+  const years = ageFromDateOfBirth(item.date_of_birth) ?? item.age;
+  const age = years != null ? `${years} yrs` : null;
+  const parts = [gender, age, item.mobile?.trim() || null].filter((part): part is string => Boolean(part));
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 

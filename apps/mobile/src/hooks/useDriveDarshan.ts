@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery } from "@tanstack/react-query";
-import { fetchLatestDarshanDay, toDarshanPhoto, type DarshanDay } from "../utils/driveDarshan";
+import { DRIVE_DARSHAN, isDriveDarshanConfigured } from "../constants/driveDarshan";
+import {
+  fetchDriveAvailableDates,
+  fetchDriveDarshanByDate,
+  fetchDriveFestivalFolders,
+  fetchDriveFolderCover,
+  fetchDriveFolderPhotos,
+  fetchLatestDarshanDay,
+  toDarshanPhoto,
+  toDrivePhotoFromId,
+  type DarshanDay,
+  type DarshanPhoto,
+} from "../utils/driveDarshan";
 
 export const DRIVE_DARSHAN_KEY = ["drive-darshan"] as const;
 const STORAGE_KEY = "drive-darshan:last";
@@ -54,7 +66,10 @@ export function useDriveDarshan() {
   const live = query.data;
   useEffect(() => {
     if (!live) return;
-    const toSave: SavedDay = { date: live.date, photos: live.photos.map(({ id, name, thumbnailLink }) => ({ id, name, thumbnailLink })) };
+    const toSave: SavedDay = {
+      date: live.date,
+      photos: live.photos.map(({ id, name, thumbnailLink }) => ({ id, name, thumbnailLink })),
+    };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toSave)).catch(() => {});
   }, [live]);
 
@@ -71,4 +86,68 @@ export function useDriveDarshan() {
     isRefreshing: query.isRefetching,
     refetch: query.refetch,
   };
+}
+
+/** Daily Darshan photos from Google Drive for a specific YYYY-MM-DD date (or explicit linked folder). */
+export function useDriveDarshanByDate(date: string, overrideFolderId?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["drive-darshan", "date", date, overrideFolderId ?? ""] as const,
+    queryFn: () => fetchDriveDarshanByDate(date, overrideFolderId),
+    enabled:
+      enabled &&
+      Boolean(DRIVE_DARSHAN.apiKey) &&
+      (Boolean(overrideFolderId) || isDriveDarshanConfigured) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(date),
+    staleTime: STALE_MS,
+    retry: 1,
+  });
+}
+
+/** Available YYYY-MM-DD folders in the public Google Drive folder, newest first. */
+export function useDriveDarshanDates() {
+  return useQuery({
+    queryKey: ["drive-darshan", "dates"] as const,
+    queryFn: fetchDriveAvailableDates,
+    enabled: isDriveDarshanConfigured,
+    staleTime: STALE_MS,
+    retry: 1,
+  });
+}
+
+/** All photos inside a Google Drive festival/album folder. */
+export function useDriveFolderPhotos(folderId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["drive-darshan", "folder", folderId ?? ""] as const,
+    queryFn: () => fetchDriveFolderPhotos(folderId!),
+    enabled: enabled && Boolean(DRIVE_DARSHAN.apiKey && folderId),
+    staleTime: STALE_MS,
+    retry: 1,
+  });
+}
+
+/** Cover photo for a Google Drive festival/album folder (explicit file ID or first image in folder). */
+export function useDriveFolderCover(folderId: string | null | undefined, coverFileId?: string | null) {
+  const query = useQuery({
+    queryKey: ["drive-darshan", "cover", folderId ?? ""] as const,
+    queryFn: () => fetchDriveFolderCover(folderId!),
+    enabled: Boolean(DRIVE_DARSHAN.apiKey && folderId && !coverFileId),
+    staleTime: 15 * 60 * 1000,
+    retry: 1,
+  });
+
+  if (coverFileId) {
+    return { photo: toDrivePhotoFromId(coverFileId, "Cover photo") as DarshanPhoto, isLoading: false };
+  }
+  return { photo: query.data ?? null, isLoading: query.isLoading };
+}
+
+/** Non-date subfolders in "SPACE Darshan" (and any "Festivals" subfolder) for 1-tap admin album linking. */
+export function useDriveFestivalFolders(enabled = true) {
+  return useQuery({
+    queryKey: ["drive-darshan", "festival-folders"] as const,
+    queryFn: fetchDriveFestivalFolders,
+    enabled: enabled && isDriveDarshanConfigured,
+    staleTime: STALE_MS,
+    retry: 1,
+  });
 }

@@ -9,21 +9,19 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { router } from "expo-router";
-import { radii, spacing, typography } from "@space-kharagpur/ui";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
 import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
 import { DrivePhoto } from "../darshan/DrivePhoto";
+import { DiyaLampIcon } from "./TempleMotifs";
 import type { DarshanDay, DarshanPhoto } from "../../utils/driveDarshan";
 
-/** Darshan photographs are shot 4:3. */
 const ASPECT = 4 / 3;
-/** Each card takes this share of the row, so the next photo peeks in beside it. */
-const CARD_SHARE = 0.84;
+const CARD_SHARE = 0.86;
 
 /**
- * The home screen's Darshan photos: every photo of the day side by side in a
- * horizontal row that snaps card by card, with dots underneath, like the
- * announcements carousel. Tapping a photo opens it full screen for zooming.
- * Before any photo exists it shows a quiet placeholder, never an empty gap.
+ * Gallery-framed Daily Deity Darshan carousel with subtle gold frame border,
+ * photo counter badge, and tap-to-zoom hint.
  */
 export function DriveDarshanCarousel({
   day,
@@ -32,7 +30,6 @@ export function DriveDarshanCarousel({
 }: {
   day: DarshanDay | null;
   isLoading: boolean;
-  /** The screen's width; the row runs edge to edge. */
   width: number;
 }) {
   const styles = useHomeStyles(makeStyles);
@@ -47,10 +44,20 @@ export function DriveDarshanCarousel({
 
   if (photos.length === 0) {
     return (
-      <View style={[styles.placeholder, { marginHorizontal: spacing.lg, height: (width - spacing.lg * 2) / (16 / 10) }]}>
-        <Text style={styles.placeholderGlyph}>🪔</Text>
+      <View
+        style={[
+          styles.placeholder,
+          { marginHorizontal: spacing.lg, height: Math.round((width - spacing.lg * 2) / (16 / 10)) },
+        ]}
+      >
+        <View style={styles.placeholderIcon}>
+          <DiyaLampIcon color={homeColors.gold} flameColor={homeColors.accent} size={30} />
+        </View>
+        <Text style={styles.placeholderTitle}>
+          {isLoading ? "Preparing Today’s Darshan…" : "Daily Deity Darshan"}
+        </Text>
         <Text style={styles.placeholderText}>
-          {isLoading ? "Loading Darshan…" : "Darshan photos will appear here"}
+          {isLoading ? "Loading sacred photographs from the temple archive" : "Today’s sacred Darshan photos will appear here"}
         </Text>
       </View>
     );
@@ -61,7 +68,11 @@ export function DriveDarshanCarousel({
     if (next !== index) setIndex(next);
   };
 
-  const open = (i: number) => router.push({ pathname: "/darshan", params: { start: String(i) } });
+  const open = (i: number) =>
+    router.push({
+      pathname: "/darshan",
+      params: { start: String(i), ...(day?.date ? { date: day.date } : {}) },
+    });
 
   return (
     <View>
@@ -81,9 +92,28 @@ export function DriveDarshanCarousel({
             onPress={() => open(i)}
             accessibilityRole="imagebutton"
             accessibilityLabel={`Darshan photo ${i + 1} of ${photos.length}. Opens full screen.`}
-            style={({ pressed }) => [styles.card, { width: cardWidth, height: cardHeight }, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.cardShadow, { width: cardWidth, height: cardHeight }, pressed && styles.pressed]}
           >
-            <DrivePhoto photo={item} style={StyleSheet.absoluteFill} spinnerColor={homeColors.accent} />
+            <View style={styles.card}>
+              <DrivePhoto photo={item} style={StyleSheet.absoluteFill} spinnerColor={homeColors.accent} />
+              <Svg style={styles.bottomScrim} width="100%" height={70} pointerEvents="none">
+                <Defs>
+                  <LinearGradient id={`darshanFade-${i}`} x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+                    <Stop offset="1" stopColor="#000000" stopOpacity="0.62" />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill={`url(#darshanFade-${i})`} />
+              </Svg>
+              {photos.length > 1 ? (
+                <View style={styles.counterBadge}>
+                  <Text style={styles.counterText}>
+                    {i + 1} / {photos.length}
+                  </Text>
+                </View>
+              ) : null}
+              <Text style={styles.captionOverlay}>Tap for Full Darshan ›</Text>
+            </View>
           </Pressable>
         )}
       />
@@ -104,10 +134,47 @@ const makeStyles = (homeColors: HomeColors) =>
       paddingHorizontal: spacing.lg,
       gap: spacing.md,
     },
+    cardShadow: {
+      borderRadius: radii.xl - 4,
+      borderWidth: 1.5,
+      borderColor: homeColors.border,
+      backgroundColor: homeColors.surface,
+      ...shadows.card,
+    },
     card: {
-      borderRadius: radii.lg,
+      flex: 1,
+      borderRadius: radii.xl - 5,
       overflow: "hidden",
       backgroundColor: homeColors.surfaceIce,
+    },
+    bottomScrim: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+    },
+    counterBadge: {
+      position: "absolute",
+      top: spacing.md,
+      right: spacing.md,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radii.full,
+      backgroundColor: "rgba(0, 0, 0, 0.52)",
+    },
+    counterText: {
+      ...typography.label,
+      fontSize: 11,
+      color: "#FFFFFF",
+    },
+    captionOverlay: {
+      position: "absolute",
+      left: spacing.md + 2,
+      bottom: spacing.md,
+      ...typography.label,
+      fontSize: 12,
+      color: "#FFFFFF",
+      letterSpacing: 0.3,
     },
     pressed: {
       opacity: 0.9,
@@ -125,22 +192,38 @@ const makeStyles = (homeColors: HomeColors) =>
       backgroundColor: homeColors.accentSoft,
     },
     dotActive: {
-      backgroundColor: homeColors.accent,
-      width: 18,
+      backgroundColor: homeColors.gold,
+      width: 20,
     },
     placeholder: {
-      borderRadius: radii.lg,
-      backgroundColor: homeColors.surfaceIce,
+      borderRadius: radii.xl - 4,
+      backgroundColor: homeColors.surface,
+      borderWidth: 1,
+      borderColor: homeColors.border,
       alignItems: "center",
       justifyContent: "center",
-      gap: spacing.sm,
-      padding: spacing.lg,
+      gap: spacing.xs + 2,
+      padding: spacing.xl,
+      ...shadows.card,
     },
-    placeholderGlyph: {
-      fontSize: 32,
+    placeholderIcon: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: homeColors.goldSoft,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 4,
+    },
+    placeholderTitle: {
+      ...typography.bannerTitle,
+      fontSize: 20,
+      lineHeight: 26,
+      color: homeColors.heading,
+      textAlign: "center",
     },
     placeholderText: {
-      ...typography.body,
+      ...typography.caption,
       color: homeColors.body,
       textAlign: "center",
     },

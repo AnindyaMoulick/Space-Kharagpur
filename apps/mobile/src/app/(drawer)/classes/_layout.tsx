@@ -60,8 +60,6 @@ export default function ClassesLayout() {
         name="index"
         options={{ title: "Classes", headerLeft: () => <DrawerToggleButton tintColor={colors.text} /> }}
       />
-      {/* There's no video/index or audio/index screen: Videos and Audio are
-          two tabs on the index screen itself, not routes of their own. */}
       {/* video/create doubles as the edit form (?classId=…), so its title
           is set by the screen itself rather than here. */}
       <Stack.Screen name="video/create" options={{ ...videoScreenOptions, title: "NEW CLASS" }} />
@@ -75,13 +73,9 @@ export default function ClassesLayout() {
       {/* Throwaway — work order item 7. Delete with the route once the
           custom player ships or the phase is rescoped. */}
       <Stack.Screen name="video/bridge-test" options={{ ...videoScreenOptions, title: "BRIDGE TEST" }} />
-      {/* YouTube playlists (Videos tab): title set from the playlist. */}
+      {/* YouTube playlists: title set from the playlist. */}
       <Stack.Screen name="playlist/[playlistId]" options={{ title: "" }} />
       <Stack.Screen name="watch/[videoId]" options={{ title: "" }} />
-      <Stack.Screen name="audio/create" options={{ title: "Add Audio" }} />
-      <Stack.Screen name="audio/create-folder" options={{ title: "New Folder" }} />
-      <Stack.Screen name="audio/[folderId]" options={{ title: "" }} />
-      <Stack.Screen name="audio/play/[trackId]" options={{ title: "" }} />
     </Stack>
   );
 }

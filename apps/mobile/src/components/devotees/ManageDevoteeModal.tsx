@@ -112,6 +112,7 @@ export function ManageDevoteeModal({
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{name}</Text>
               <Text style={styles.subtitle}>{devotee.email}</Text>
+              {devotee.mobile ? <Text style={styles.subtitle}>{devotee.mobile}</Text> : null}
             </View>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
               <Text style={styles.close}>✕</Text>

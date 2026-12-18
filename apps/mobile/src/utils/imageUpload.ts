@@ -60,3 +60,35 @@ export async function compressToWebp(image: PickedImage): Promise<UploadImage> {
   if (!data) throw new Error("Couldn't prepare the image.");
   return { data, contentType: "image/webp", extension: "webp" };
 }
+
+const AVATAR_SIZE = 256;
+const AVATAR_MAX_BYTES = 30 * 1024;
+const AVATAR_QUALITY_STEPS = [0.78, 0.65, 0.52, 0.4];
+
+/**
+ * Center-crop to square (if needed), resize to 256×256, and encode as WebP
+ * targeting <= 30 KB so 10k+ devotee avatars stay around ~150–250 MB total.
+ */
+export async function compressAvatarToWebp(image: PickedImage): Promise<UploadImage> {
+  let context = ImageManipulator.manipulate(image.uri);
+  if (image.width > 0 && image.height > 0 && image.width !== image.height) {
+    const side = Math.min(image.width, image.height);
+    context = context.crop({
+      originX: Math.floor((image.width - side) / 2),
+      originY: Math.floor((image.height - side) / 2),
+      width: side,
+      height: side,
+    });
+  }
+  context = context.resize({ width: AVATAR_SIZE, height: AVATAR_SIZE });
+  const rendered = await context.renderAsync();
+
+  let data: ArrayBuffer | null = null;
+  for (const compress of AVATAR_QUALITY_STEPS) {
+    const saved = await rendered.saveAsync({ format: SaveFormat.WEBP, compress });
+    data = await (await fetch(saved.uri)).arrayBuffer();
+    if (data.byteLength <= AVATAR_MAX_BYTES) break;
+  }
+  if (!data) throw new Error("Couldn't prepare the avatar photo.");
+  return { data, contentType: "image/webp", extension: "webp" };
+}

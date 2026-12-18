@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
@@ -13,27 +12,21 @@ import { router } from "expo-router";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { splitAnnouncements, useAnnouncements, useProfile, type Announcement } from "@space-kharagpur/api";
 import { fontFamily, radii, shadows, spacing, typography } from "@space-kharagpur/ui";
-import { useHomeColors, useHomeStyles, type HomeColors } from "../../constants/homeTheme";
+import { useHomeColors, useHomeStyles, useHomeWidth, type HomeColors } from "../../constants/homeTheme";
 import { RemoteImage } from "../homeContent/RemoteImage";
 import { shadeForWhiteText } from "../../utils/color";
+import { PaisleyOrnament } from "./PaisleyOrnament";
 import { SectionHeader } from "./SectionHeader";
 
-/** Wide 16:9 card. Tall posters are cropped here and shown whole on tap. */
 const ASPECT = 16 / 9;
 const CARD_RADIUS = 20;
-/** Title size on a typical phone (card about 361 px wide), scaled with the card. */
-const TITLE_SIZE = 32;
+const TITLE_SIZE = 30;
 const TITLE_SIZE_AT_WIDTH = 361;
-/** Long titles shrink to about this size before ending in "…". */
-const TITLE_MIN_SIZE = 22;
+const TITLE_MIN_SIZE = 20;
 
 /**
- * The home "Announcements" section: heading with See All (and "+" for
- * admins), then a paging carousel of current announcements with dots.
- * Newest first; announcements past their "Show until" date drop off.
- *
- * Nothing at all for devotees when there are no current announcements; a
- * small prompt card for admins.
+ * The home "Announcements" section: editorial temple header with See All
+ * (and "+" for admins), then a paging carousel of current announcements.
  */
 export function AnnouncementsSection() {
   const styles = useHomeStyles(makeStyles);
@@ -66,17 +59,13 @@ export function AnnouncementsSection() {
   );
 }
 
-/**
- * Paging (not free scrolling): an announcement is a whole unit, so a
- * half-scrolled position is never a useful place to stop.
- */
 function Carousel({ items }: { items: readonly Announcement[] }) {
   const styles = useHomeStyles(makeStyles);
-  const { width } = useWindowDimensions();
+  const width = useHomeWidth();
   const [index, setIndex] = useState(0);
   const cardWidth = width - spacing.lg * 2;
-  const cardHeight = cardWidth / ASPECT;
-  const titleSize = Math.round(Math.min(40, Math.max(26, (cardWidth * TITLE_SIZE) / TITLE_SIZE_AT_WIDTH)));
+  const cardHeight = Math.round(cardWidth / ASPECT);
+  const titleSize = Math.round(Math.min(36, Math.max(24, (cardWidth * TITLE_SIZE) / TITLE_SIZE_AT_WIDTH)));
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / width);
@@ -127,9 +116,6 @@ function AnnouncementCard({
   const title = item.title?.trim() ?? "";
 
   if (imageUrl) {
-    // The image fills the card (cover). Tapping opens the whole poster,
-    // uncropped, with pinch-to-zoom. A title, only if the admin entered
-    // one, sits at the bottom on a soft dark gradient.
     const gradientId = `announcementScrim-${item.id}`;
     return (
       <Pressable
@@ -142,11 +128,11 @@ function AnnouncementCard({
           <RemoteImage uri={imageUrl} contentFit="cover" style={StyleSheet.absoluteFill} />
           {title ? (
             <>
-              <Svg style={styles.scrim} width="100%" height="60%" pointerEvents="none">
+              <Svg style={styles.scrim} width="100%" height="62%" pointerEvents="none">
                 <Defs>
                   <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                     <Stop offset="0" stopColor="#000000" stopOpacity="0" />
-                    <Stop offset="1" stopColor="#000000" stopOpacity="0.65" />
+                    <Stop offset="1" stopColor="#000000" stopOpacity="0.72" />
                   </LinearGradient>
                 </Defs>
                 <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
@@ -154,7 +140,7 @@ function AnnouncementCard({
               <Text
                 style={[
                   styles.imageTitle,
-                  { fontSize: Math.round(titleSize * 0.66), lineHeight: Math.round(titleSize * 0.84) },
+                  { fontSize: Math.round(titleSize * 0.68), lineHeight: Math.round(titleSize * 0.86) },
                 ]}
                 numberOfLines={2}
                 ellipsizeMode="tail"
@@ -168,9 +154,6 @@ function AnnouncementCard({
     );
   }
 
-  // Text only: the admin's colour (or the theme accent), darkened if needed
-  // so the white title always meets WCAG AA. Tapping opens See All, where
-  // the full text shows.
   const background = shadeForWhiteText(item.card_color ?? homeColors.accent);
   const label = title || item.text?.trim() || "Announcement";
   return (
@@ -181,8 +164,13 @@ function AnnouncementCard({
       style={({ pressed }) => [styles.shadow, { width, height }, pressed && styles.pressed]}
     >
       <View style={[styles.clip, styles.textCard, { backgroundColor: background }]}>
+        <PaisleyOrnament corner="tl" size={88} color="#FFFFFF" opacity={0.14} />
+        <PaisleyOrnament corner="br" size={88} color="#FFFFFF" opacity={0.14} />
+        <View style={styles.noticePill}>
+          <Text style={styles.noticePillText}>TEMPLE NOTICE</Text>
+        </View>
         <Text
-          style={[styles.textTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.2) }]}
+          style={[styles.textTitle, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.18) }]}
           numberOfLines={2}
           ellipsizeMode="tail"
           adjustsFontSizeToFit
@@ -198,34 +186,46 @@ function AnnouncementCard({
 const makeStyles = (homeColors: HomeColors) =>
   StyleSheet.create({
     section: {
-      // 24 px from the dots (or card) to the next section.
       marginBottom: spacing.xl,
     },
     page: {
       paddingHorizontal: spacing.lg,
     },
     pressed: {
-      opacity: 0.88,
+      opacity: 0.9,
     },
-    // The shadow sits on an outer view and the inner one clips to the
-    // rounded corners (overflow: hidden would cut the shadow off on iOS).
     shadow: {
       borderRadius: CARD_RADIUS,
       backgroundColor: homeColors.surface,
+      borderWidth: 1,
+      borderColor: homeColors.border,
       ...shadows.card,
     },
     clip: {
       flex: 1,
-      borderRadius: CARD_RADIUS,
+      borderRadius: CARD_RADIUS - 1,
       overflow: "hidden",
     },
     textCard: {
       alignItems: "center",
       justifyContent: "center",
       padding: spacing.xl,
+      gap: spacing.sm,
+    },
+    noticePill: {
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+      borderRadius: radii.full,
+      backgroundColor: "rgba(255,255,255,0.18)",
+    },
+    noticePillText: {
+      ...typography.label,
+      fontSize: 10,
+      letterSpacing: 1.2,
+      color: "#FFFFFF",
     },
     textTitle: {
-      fontFamily: fontFamily.bold,
+      fontFamily: fontFamily.display,
       color: "#FFFFFF",
       textAlign: "center",
     },
@@ -237,9 +237,9 @@ const makeStyles = (homeColors: HomeColors) =>
     },
     imageTitle: {
       position: "absolute",
-      left: spacing.xl,
-      right: spacing.xl,
-      bottom: spacing.lg,
+      left: spacing.lg,
+      right: spacing.lg,
+      bottom: spacing.md + 2,
       fontFamily: fontFamily.bold,
       color: "#FFFFFF",
     },
@@ -261,7 +261,6 @@ const makeStyles = (homeColors: HomeColors) =>
       flexDirection: "row",
       justifyContent: "center",
       gap: spacing.xs + 2,
-      // 12 px below the card.
       marginTop: spacing.md,
     },
     dot: {
@@ -271,7 +270,7 @@ const makeStyles = (homeColors: HomeColors) =>
       backgroundColor: homeColors.accentSoft,
     },
     dotActive: {
-      backgroundColor: homeColors.accent,
-      width: 18,
+      backgroundColor: homeColors.gold,
+      width: 20,
     },
   });

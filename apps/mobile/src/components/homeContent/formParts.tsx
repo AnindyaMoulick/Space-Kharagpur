@@ -214,11 +214,14 @@ export function DateField({
   onChange,
   placeholder = "Choose a date",
   clearable,
+  yearJump,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
   placeholder?: string;
   clearable?: boolean;
+  /** Adds « » buttons that move a whole year — for birth dates. */
+  yearJump?: boolean;
 }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
@@ -263,6 +266,11 @@ export function DateField({
           <Pressable style={styles.sheet} onPress={() => undefined}>
             <Text style={styles.pickedLabel}>{pending ? formatDateLabel(pending) : "Pick a date"}</Text>
             <View style={styles.monthRow}>
+              {yearJump ? (
+                <Pressable onPress={() => shift(-12)} hitSlop={12} accessibilityLabel="Previous year">
+                  <Text style={styles.monthArrow}>«</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => shift(-1)} hitSlop={12} accessibilityLabel="Previous month">
                 <Text style={styles.monthArrow}>‹</Text>
               </Pressable>
@@ -272,6 +280,11 @@ export function DateField({
               <Pressable onPress={() => shift(1)} hitSlop={12} accessibilityLabel="Next month">
                 <Text style={styles.monthArrow}>›</Text>
               </Pressable>
+              {yearJump ? (
+                <Pressable onPress={() => shift(12)} hitSlop={12} accessibilityLabel="Next year">
+                  <Text style={styles.monthArrow}>»</Text>
+                </Pressable>
+              ) : null}
             </View>
             <View>
               <View style={styles.week}>
@@ -593,6 +606,7 @@ const makeStyles = (t: AppTheme) =>
       ...typography.cardTitle,
       color: t.text,
       textAlign: "center",
+      flex: 1,
     },
     // One row per week, seven flex: 1 cells: always exactly seven equal
     // columns. (Percentage widths in a wrapping row rounded up on Android,

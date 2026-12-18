@@ -49,3 +49,15 @@ export function nextHourPlus(hours: number): string {
   d.setHours(d.getHours() + 1 + hours);
   return d.toISOString();
 }
+
+/** Whole years since a YYYY-MM-DD birth date, or null if blank/invalid/future. */
+export function ageFromDateOfBirth(dob: string | null | undefined): number | null {
+  if (!dob) return null;
+  const parts = dob.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return null;
+  const [y, m, d] = parts as [number, number, number];
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age -= 1;
+  return age >= 0 ? age : null;
+}

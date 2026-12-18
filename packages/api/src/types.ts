@@ -6,6 +6,32 @@ export type ServiceType = "open" | "closed";
 export type VolunteerStatus = "confirmed" | "pending" | "rejected";
 export type NotificationType = "general" | "reminder";
 export type DevoteeGender = "male" | "female";
+/** Strip spaces/hyphens so Aadhaar is stored as 12 plain digits. */
+export function normalizeAadhaarNumber(value: string): string {
+  return value.replace(/[\s-]+/g, "");
+}
+
+/** True when the input is exactly 12 digits (ignoring spaces/hyphens). */
+export function isValidAadhaarNumber(value: string): boolean {
+  return /^\d{12}$/.test(normalizeAadhaarNumber(value));
+}
+
+/** Format a 12-digit Aadhaar as "1234 5678 9012" for display. */
+export function formatAadhaarNumber(value: string | null | undefined): string {
+  if (!value) return "";
+  const digits = normalizeAadhaarNumber(value);
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
+}
+
+/**
+ * Private Aadhaar card number stored separately from `devotees` so RLS can
+ * restrict reads to the owner, admins and Yatra organisers (`manage_yatras`).
+ */
+export type DevoteeIdProof = {
+  devotee_id: string;
+  aadhaar_number: string | null;
+  updated_at: string;
+};
 export type PushPlatform = "ios" | "android" | "web";
 export type SevaShift = "morning" | "midday" | "evening";
 export type SevaCategory = "altar" | "kitchen_prep" | "kitchen_cleaning" | "maintenance";
@@ -23,6 +49,10 @@ export type Devotee = {
   appsheet_id: string | null;
   gender: DevoteeGender | null;
   age: number | null;
+  /** YYYY-MM-DD; optional, filled in from Profile. */
+  date_of_birth: string | null;
+  /** Free text; optional, filled in from Profile. */
+  spiritual_guide: string | null;
   avatar_url: string | null;
   is_admin: boolean;
   /** Set when an admin removed this devotee (soft remove; restorable). */
@@ -314,10 +344,93 @@ export type DevicePushToken = {
   updated_at: string;
 };
 
+export type YatraStatus = "open" | "closed" | "completed";
+
 export type Yatra = {
   id: string;
   name: string;
+  /** Left over from the AppSheet app; no longer shown. */
   appsheet_deep_link: string | null;
+  place: string | null;
+  /** YYYY-MM-DD */
+  start_date: string | null;
+  end_date: string | null;
+  fee_per_person: number;
+  status: YatraStatus;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** A family member: an existing devotee, or a basic member with no login. */
+export type FamilyLink = {
+  id: string;
+  user_id: string;
+  member_devotee_id: string | null;
+  name: string | null;
+  gender: DevoteeGender | null;
+  date_of_birth: string | null;
+  relation: string | null;
+  aadhaar_number: string | null;
+  created_at: string;
+};
+
+export type PaymentMode = "cash" | "upi" | "other";
+export type PaymentStatus = "paid" | "partial" | "pending";
+
+export type YatraRegistration = {
+  id: string;
+  yatra_id: string;
+  /** Exactly one of devotee_id / family_link_id is set. */
+  devotee_id: string | null;
+  family_link_id: string | null;
+  family_head_id: string | null;
+  registered_by: string | null;
+  amount_due: number;
+  amount_paid: number;
+  payment_mode: PaymentMode | null;
+  /** Set by the database from the amounts. */
+  payment_status: PaymentStatus;
+  created_at: string;
+};
+
+export type YatraRoomType = "male" | "female" | "family";
+
+export type YatraRoom = {
+  id: string;
+  yatra_id: string;
+  room_name: string;
+  place: string | null;
+  capacity: number;
+  type: YatraRoomType;
+  created_at: string;
+};
+
+export type RoomAssignment = {
+  id: string;
+  room_id: string;
+  registration_id: string;
+  created_at: string;
+};
+
+export type TrainTicket = {
+  id: string;
+  yatra_id: string;
+  journey: string;
+  train_name: string | null;
+  train_number: string | null;
+  travel_date: string | null;
+  pnr: string | null;
+  booked_by: string | null;
+  created_at: string;
+};
+
+export type TicketPassenger = {
+  id: string;
+  ticket_id: string;
+  registration_id: string;
+  coach: string | null;
+  seat: string | null;
   created_at: string;
 };
 
@@ -374,6 +487,50 @@ export type HomeEvent = {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+};
+
+/** A festival or curated Deity Darshan album backed by a Google Drive folder (darshan_albums table). */
+export type DarshanAlbum = {
+  id: string;
+  /** Optional festival slug/key (e.g. "radhastami-2026"). */
+  festival_id: string | null;
+  title: string;
+  description: string;
+  /** Optional YYYY-MM-DD festival date. */
+  festival_date: string | null;
+  /** Public Google Drive folder ID containing this album's darshan photos. */
+  drive_folder_id: string;
+  /** Optional Google Drive file ID for the card cover; null = first photo in drive_folder_id. */
+  cover_drive_file_id: string | null;
+  badge_label: string;
+  is_featured: boolean;
+  sort_order: number;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Optional per-date Google Drive folder mapping / caption override (darshan_daily_links table). */
+export type DarshanDailyLink = {
+  /** YYYY-MM-DD (IST) calendar date. */
+  darshan_date: string;
+  /** Public Google Drive folder ID containing that day's darshan photos. */
+  drive_folder_id: string;
+  title: string | null;
+  caption: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Per-devotee like / favorite on a Google Drive darshan photo (darshan_likes table). */
+export type DarshanLike = {
+  devotee_id: string;
+  drive_file_id: string;
+  darshan_date: string | null;
+  album_id: string | null;
+  photo_name: string | null;
+  created_at: string;
 };
 
 /** Vaishnava calendar categories — see vaishnava_events.category. */
@@ -649,6 +806,7 @@ export interface Database {
   public: {
     Tables: {
       devotees: Table<Devotee, Partial<Devotee> & { id: string; name: string; email: string }>;
+      devotee_id_proofs: Table<DevoteeIdProof, Partial<DevoteeIdProof> & { devotee_id: string }>;
       services: Table<Service, Partial<Service> & { title: string; type: ServiceType }>;
       service_volunteers: Table<
         ServiceVolunteer,
@@ -684,11 +842,26 @@ export interface Database {
         Partial<DevicePushToken> & { devotee_id: string; expo_push_token: string; platform: PushPlatform }
       >;
       yatras: Table<Yatra, Partial<Yatra> & { name: string }>;
+      family_links: Table<FamilyLink, Partial<FamilyLink> & { user_id: string }>;
+      yatra_registrations: Table<YatraRegistration, Partial<YatraRegistration> & { yatra_id: string }>;
+      yatra_rooms: Table<YatraRoom, Partial<YatraRoom> & { yatra_id: string; room_name: string }>;
+      room_assignments: Table<RoomAssignment, Partial<RoomAssignment> & { room_id: string; registration_id: string }>;
+      train_tickets: Table<TrainTicket, Partial<TrainTicket> & { yatra_id: string }>;
+      ticket_passengers: Table<
+        TicketPassenger,
+        Partial<TicketPassenger> & { ticket_id: string; registration_id: string }
+      >;
       announcements: Table<Announcement, Partial<Announcement>>;
       home_events: Table<
         HomeEvent,
         Partial<HomeEvent> & { title: string; event_date: string; short_description: string; full_description: string }
       >;
+      darshan_albums: Table<DarshanAlbum, Partial<DarshanAlbum> & { title: string; drive_folder_id: string }>;
+      darshan_daily_links: Table<
+        DarshanDailyLink,
+        Partial<DarshanDailyLink> & { darshan_date: string; drive_folder_id: string }
+      >;
+      darshan_likes: Table<DarshanLike, Partial<DarshanLike> & { drive_file_id: string }>;
       programs: Table<Program, Partial<Program> & { title: string; start_time: string }>;
       vaishnava_events: Table<
         VaishnavaEventRow,
@@ -726,6 +899,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      yatra_registration_counts: {
+        Args: Record<string, never>;
+        Returns: { yatra_id: string; registered: number }[];
+      };
       mark_service_volunteer_completed: {
         Args: { volunteer_id: string };
         Returns: ServiceVolunteer;
@@ -769,6 +946,10 @@ export interface Database {
       restore_devotee: { Args: { target: string }; Returns: null };
       set_devotee_admin: { Args: { target: string; make_admin: boolean }; Returns: null };
       set_devotee_permission: { Args: { target: string; perm: PermissionKey; grant_it: boolean }; Returns: null };
+      darshan_like_counts: {
+        Args: { file_ids: string[] };
+        Returns: { drive_file_id: string; likes_count: number }[];
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

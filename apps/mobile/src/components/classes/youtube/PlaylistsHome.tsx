@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { radii, shadows, spacing, typography } from "@space-kharagpur/ui";
 import { useTheme, useThemedStyles } from "../../../theme/ThemeProvider";
@@ -31,6 +31,20 @@ export function PlaylistsHome() {
   const reportError = useCallback((id: string, kind: YoutubeErrorKind | null) => {
     setErrors((cur) => (cur[id] === kind ? cur : { ...cur, [id]: kind }));
   }, []);
+
+  // Drawer routes stay mounted while you browse elsewhere, so the YouTube
+  // query would otherwise keep showing the old upload list when Classes is
+  // reopened. Invalidate only the channel uploads playlist on focus; the
+  // active query refreshes in the background while its cached videos remain
+  // visible. Topic playlists can be large and don't need this check.
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({
+        queryKey: ["youtube-playlist", CLASS_PLAYLISTS[0].id],
+        exact: true,
+      });
+    }, [queryClient]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);

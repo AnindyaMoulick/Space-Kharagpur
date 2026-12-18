@@ -10,14 +10,12 @@ import { SectionHeader } from "./SectionHeader";
 export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "6:30 PM – 8:00 PM" or "6:30 PM". */
 export function programTime(program: Program): string {
   return program.end_time
     ? `${formatTimeLabel(program.start_time)} – ${formatTimeLabel(program.end_time)}`
     : formatTimeLabel(program.start_time);
 }
 
-/** "Every Sunday" or "Sat, 24 Oct". */
 export function programRepeat(program: Program): string {
   if (program.weekday !== null) return `Every ${WEEKDAY_NAMES[program.weekday]}`;
   const [, m, d] = (program.program_date ?? "").split("-").map(Number) as [number, number, number];
@@ -25,10 +23,8 @@ export function programRepeat(program: Program): string {
 }
 
 /**
- * "Program Information" on home: the "+" for admins and what's on in the
- * next 7 days (weekly programs on their next day, plus one-date programs in
- * the window), nearest first. When nothing is on, admins see a prompt card
- * and devotees a plain "No upcoming programs" line.
+ * "Program Information" on home: sacred temple schedule list for the next 7 days
+ * with gold-framed day badges and clear time/venue details.
  */
 export function ProgramsSection() {
   const styles = useHomeStyles(makeStyles);
@@ -40,7 +36,7 @@ export function ProgramsSection() {
   return (
     <View style={styles.section}>
       <SectionHeader
-        title="Program Information"
+        title="Temple Programs"
         href="/programs"
         onAdd={isAdmin ? () => router.push("/programs/edit") : undefined}
         addLabel="Add program"
@@ -62,10 +58,15 @@ export function ProgramsSection() {
                 </Text>
                 <Text style={styles.meta} numberOfLines={1}>
                   {programTime(program)}
-                  {program.venue ? ` · ${program.venue}` : ""}
+                  {program.venue ? `  ·  ${program.venue}` : ""}
                 </Text>
-                {program.weekday !== null ? <Text style={styles.repeat}>{programRepeat(program)}</Text> : null}
+                {program.weekday !== null ? (
+                  <View style={styles.repeatRow}>
+                    <Text style={styles.repeat}>{programRepeat(program)}</Text>
+                  </View>
+                ) : null}
               </View>
+              <Text style={styles.chevron}>›</Text>
             </Pressable>
           ))}
         </View>
@@ -78,13 +79,14 @@ export function ProgramsSection() {
           <Text style={styles.emptyText}>No programs this week – tap + to add</Text>
         </Pressable>
       ) : (
-        <Text style={styles.emptyPlain}>No upcoming programs</Text>
+        <View style={styles.emptyPlainCard}>
+          <Text style={styles.emptyPlain}>No upcoming temple programs this week.</Text>
+        </View>
       )}
     </View>
   );
 }
 
-/** "TODAY" or "SUN" over "15". */
 function DayBadge({ date, isToday }: { date: string; isToday: boolean }) {
   const styles = useHomeStyles(makeStyles);
   const d = new Date(`${date}T00:00:00Z`);
@@ -101,16 +103,15 @@ function DayBadge({ date, isToday }: { date: string; isToday: boolean }) {
 const makeStyles = (homeColors: HomeColors) =>
   StyleSheet.create({
     section: {
-      // Same air above as the old plain heading under the darshan banner.
-      marginTop: spacing.xl,
       marginBottom: spacing.xl,
     },
     card: {
       marginHorizontal: spacing.lg,
-      borderRadius: radii.lg,
+      borderRadius: radii.xl - 4,
       borderWidth: 1,
       borderColor: homeColors.border,
       backgroundColor: homeColors.surface,
+      overflow: "hidden",
       ...shadows.card,
     },
     row: {
@@ -118,8 +119,8 @@ const makeStyles = (homeColors: HomeColors) =>
       alignItems: "center",
       gap: spacing.md,
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
-      minHeight: 64,
+      paddingVertical: spacing.md + 2,
+      minHeight: 70,
     },
     rowDivider: {
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -129,20 +130,24 @@ const makeStyles = (homeColors: HomeColors) =>
       opacity: 0.85,
     },
     badge: {
-      width: 52,
-      paddingVertical: spacing.xs + 2,
+      width: 54,
+      paddingVertical: 7,
       borderRadius: radii.md,
       alignItems: "center",
-      backgroundColor: homeColors.accentSoft,
+      backgroundColor: homeColors.goldSoft,
+      borderWidth: 1,
+      borderColor: homeColors.border,
     },
     badgeToday: {
       backgroundColor: homeColors.accent,
+      borderColor: homeColors.accent,
     },
     badgeDay: {
       ...typography.label,
-      fontSize: 10,
-      lineHeight: 13,
-      color: homeColors.heading,
+      fontSize: 9.5,
+      lineHeight: 12,
+      letterSpacing: 0.6,
+      color: homeColors.gold,
     },
     badgeDate: {
       ...typography.cardTitle,
@@ -151,15 +156,15 @@ const makeStyles = (homeColors: HomeColors) =>
       color: homeColors.heading,
     },
     badgeTextToday: {
-      color: homeColors.surface,
+      color: homeColors.onAccent,
     },
     rowText: {
       flex: 1,
-      gap: 2,
+      gap: 3,
     },
     title: {
       ...typography.cardTitle,
-      fontSize: 16,
+      fontSize: 15.5,
       lineHeight: 21,
       color: homeColors.heading,
     },
@@ -167,10 +172,20 @@ const makeStyles = (homeColors: HomeColors) =>
       ...typography.caption,
       color: homeColors.body,
     },
+    repeatRow: {
+      flexDirection: "row",
+      marginTop: 1,
+    },
     repeat: {
-      ...typography.caption,
-      fontSize: 12,
+      ...typography.label,
+      fontSize: 11,
       color: homeColors.accent,
+    },
+    chevron: {
+      fontSize: 22,
+      lineHeight: 24,
+      color: homeColors.gold,
+      opacity: 0.8,
     },
     emptyCard: {
       marginHorizontal: spacing.lg,
@@ -181,10 +196,18 @@ const makeStyles = (homeColors: HomeColors) =>
       borderColor: homeColors.border,
       backgroundColor: homeColors.surface,
     },
+    emptyPlainCard: {
+      marginHorizontal: spacing.lg,
+      padding: spacing.lg,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      borderColor: homeColors.border,
+      backgroundColor: homeColors.surface,
+    },
     emptyPlain: {
       ...typography.body,
       color: homeColors.body,
-      paddingHorizontal: spacing.lg,
+      textAlign: "center",
     },
     emptyText: {
       ...typography.body,

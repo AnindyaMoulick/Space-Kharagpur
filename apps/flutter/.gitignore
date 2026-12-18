@@ -1,0 +1,9 @@
+# Flutter / Dart build & local secrets
+.dart_tool/
+.packages
+build/
+.env.json
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/

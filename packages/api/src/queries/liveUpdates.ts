@@ -23,6 +23,9 @@ const TABLE_QUERY_PREFIXES: Record<string, QueryKey[]> = {
   announcements: [["announcements"]],
   home_events: [["home-events"]],
   programs: [["programs"]],
+  darshan_albums: [["darshan"]],
+  darshan_daily_links: [["darshan"]],
+  darshan_likes: [["darshan"]],
   events: [["events"], ["public-form"]],
   forms: [["forms"], ["events"], ["public-form"]],
   app_settings: [["app-settings"], ["public-form"]],
@@ -33,6 +36,12 @@ const TABLE_QUERY_PREFIXES: Record<string, QueryKey[]> = {
   // ["forms"]: the response viewer marks who has had prasad.
   check_ins: [["events"], ["forms"]],
   yatras: [["yatras"]],
+  family_links: [["yatras"]],
+  yatra_registrations: [["yatras"]],
+  yatra_rooms: [["yatras"]],
+  room_assignments: [["yatras"]],
+  train_tickets: [["yatras"]],
+  ticket_passengers: [["yatras"]],
   vaishnava_events: [["vaishnava-calendar"]],
 };
 
